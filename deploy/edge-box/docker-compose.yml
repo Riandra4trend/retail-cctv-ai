@@ -1,0 +1,45 @@
+# Production edge box (one per store). Runs ONLY in the store: MediaMTX records raw video locally
+# (14-day retention) and the edge agent sends events, metrics and blurred clips to the cloud.
+#
+# On the GPU box:
+#   cp edge.env.example edge.env   # fill in device id, token, cloud URLs
+#   docker compose --env-file edge.env up -d
+#
+# Requirements: NVIDIA driver + NVIDIA Container Toolkit, Docker 24+, models in ./models.
+name: cctv-edge
+
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1
+    restart: unless-stopped
+    network_mode: host  # cameras are usually on the store LAN; ONVIF discovery needs multicast
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - /var/lib/cctv/recordings:/recordings
+
+  edge-agent:
+    image: ${EDGE_IMAGE:-registry.example.com/cctv-vision/edge-gpu:latest}
+    restart: unless-stopped
+    network_mode: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    env_file: edge.env
+    environment:
+      EDGE_DATA_DIR: /data
+      TZ: Asia/Jakarta
+    volumes:
+      - /var/lib/cctv/edge:/data      # outbox (24 h buffer), config cache, references, pending media
+      - ./models:/models:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8090/healthz', timeout=3).status == 200 else 1)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "5" }

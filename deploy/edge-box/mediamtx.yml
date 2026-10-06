@@ -1,0 +1,26 @@
+# Store edge box MediaMTX config. Add one path per camera; set each camera's stream URL in the
+# web app to rtsp://127.0.0.1:8554/<path> so the edge agent reads the local re-stream.
+logLevel: info
+api: yes
+apiAddress: 127.0.0.1:9997
+metrics: yes
+metricsAddress: 127.0.0.1:9998
+rtsp: yes
+rtspAddress: :8554
+hls: no
+webrtc: no
+rtmp: no
+srt: no
+
+pathDefaults:
+  record: yes
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordPartDuration: 1s
+  recordSegmentDuration: 1h
+  recordDeleteAfter: 336h   # raw video retention: 14 days (privacy policy default)
+
+paths:
+  # cam01:
+  #   source: rtsp://viewer:CHANGE_ME@192.168.1.64:554/Streaming/Channels/101
+  #   sourceOnDemand: no

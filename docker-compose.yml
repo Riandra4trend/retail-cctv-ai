@@ -1,0 +1,313 @@
+# Store & Workforce Vision — full stack for local development and the pilot.
+#
+#   cp .env.example .env
+#   docker compose --profile demo up -d --build      # cloud stack + 2 simulated edge boxes + demo data
+#   open http://localhost:3000                       # web app (Keycloak users: *@demo.local / demo1234)
+#
+# Profiles:
+#   (none)   cloud platform only: postgres, clickhouse, nats, seaweedfs, keycloak, api, worker, web
+#   demo     + demo seeding + two simulated edge agents (sim:// cameras, no GPU needed)
+#   edge     + MediaMTX for real cameras on this host
+#   ml       + MLflow tracking server
+#
+# GPU edge boxes: docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile demo up -d
+
+name: cctv-vision
+
+x-backend-env: &backend-env
+  CCTV_ENV: ${CCTV_ENV:-development}
+  CCTV_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  CCTV_SECRET_KEY: ${CCTV_SECRET_KEY:-dev-only-secret-change-me-0123456789abcdef}
+  CCTV_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-cctv}:${POSTGRES_PASSWORD:-cctv}@postgres:5432/${POSTGRES_DB:-cctv}
+  CCTV_ANALYTICS_BACKEND: ${ANALYTICS_BACKEND:-clickhouse}
+  CCTV_CLICKHOUSE_URL: http://clickhouse:8123
+  CCTV_CLICKHOUSE_USER: ${CLICKHOUSE_USER:-cctv}
+  CCTV_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-cctv}
+  CCTV_CLICKHOUSE_DATABASE: ${CLICKHOUSE_DB:-cctv}
+  CCTV_NATS_URL: nats://nats:4222
+  CCTV_STORAGE_BACKEND: s3
+  CCTV_S3_ENDPOINT: http://seaweedfs:8333
+  CCTV_S3_REGION: ${S3_REGION:-ap-southeast-3}
+  CCTV_S3_BUCKET: ${S3_BUCKET:-cctv-media}
+  CCTV_S3_ACCESS_KEY: ${S3_ACCESS_KEY:-cctv-backend}
+  CCTV_S3_SECRET_KEY: ${S3_SECRET_KEY:-cctv-backend-secret-change-me}
+  CCTV_AUTH_MODE: ${AUTH_MODE:-oidc}
+  CCTV_DEV_JWT_SECRET: ${DEV_JWT_SECRET:-dev-jwt-secret-change-me}
+  CCTV_OIDC_ISSUER: ${PUBLIC_KEYCLOAK_URL:-http://localhost:8080}/realms/cctv
+  CCTV_OIDC_JWKS_URL: http://keycloak:8080/realms/cctv/protocol/openid-connect/certs
+  CCTV_OIDC_AUDIENCE: cctv-api
+  CCTV_OIDC_CLIENT_ID: cctv-web
+  CCTV_CORS_ORIGINS: ${PUBLIC_WEB_URL:-http://localhost:3000},http://localhost:5173
+  CCTV_PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
+  CCTV_PUBLIC_BASE_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
+  CCTV_BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-owner@demo.local}
+  CCTV_BOOTSTRAP_ORG_NAME: ${BOOTSTRAP_ORG_NAME:-Kopi Senja Group}
+  CCTV_GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  CCTV_TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  CCTV_WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+  CCTV_WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  CCTV_SMTP_HOST: ${SMTP_HOST:-}
+  CCTV_SMTP_PORT: ${SMTP_PORT:-587}
+  CCTV_SMTP_USER: ${SMTP_USER:-}
+  CCTV_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  CCTV_SMTP_FROM: ${SMTP_FROM:-alerts@example.com}
+  CCTV_WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev-webhook-secret}
+  CCTV_DEMO_EDGE_TOKEN_KEMANG: ${DEMO_EDGE_TOKEN_KEMANG:-cctv_edge_demokmg0_kemang-dev-only-change-me}
+  CCTV_DEMO_EDGE_TOKEN_SENOPATI: ${DEMO_EDGE_TOKEN_SENOPATI:-cctv_edge_demosnp0_senopati-dev-only-change-me}
+
+x-edge-env: &edge-env
+  EDGE_BACKEND_URL: http://backend-api:8000
+  EDGE_NATS_URL: nats://nats:4222
+  EDGE_TRANSPORT: ${EDGE_TRANSPORT:-nats}
+  EDGE_DATA_DIR: /data
+  EDGE_DETECTOR: ${EDGE_DETECTOR:-sim}
+  EDGE_POSE: ${EDGE_POSE:-sim}
+  EDGE_ROLE: ${EDGE_ROLE:-color}
+  EDGE_RULE_EVALUATOR: ${EDGE_RULE_EVALUATOR:-native}
+  EDGE_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  EDGE_SIM_TRAFFIC: ${EDGE_SIM_TRAFFIC:-1.0}
+  EDGE_SIM_ANOMALY_RATE: ${EDGE_SIM_ANOMALY_RATE:-1.0}
+  EDGE_LOCAL_TOKEN: ${EDGE_LOCAL_TOKEN:-local-dev-token}
+  TZ: Asia/Jakarta
+
+services:
+  # ------------------------------------------------------------------ data & infrastructure
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cctv}
+      POSTGRES_USER: ${POSTGRES_USER:-cctv}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cctv}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cctv} -d ${POSTGRES_DB:-cctv}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-cctv}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-cctv}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-cctv}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - chdata:/var/lib/clickhouse
+      - ./infra/clickhouse/init:/docker-entrypoint-initdb.d:ro
+    ports: ["8123:8123"]
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ["-c", "/etc/nats/nats.conf"]
+    volumes:
+      - ./infra/nats/nats.conf:/etc/nats/nats.conf:ro
+      - natsdata:/data
+    ports: ["4222:4222", "8222:8222"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8222/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    restart: unless-stopped
+    command: >
+      server -dir=/data -ip=seaweedfs -volume.max=0 -master.volumeSizeLimitMB=1024
+      -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - s3data:/data
+    ports: ["8333:8333", "9333:9333"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:9333/cluster/status || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  create-bucket:
+    image: amazon/aws-cli:2.17.0
+    depends_on:
+      seaweedfs: { condition: service_healthy }
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-cctv-backend}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-cctv-backend-secret-change-me}
+      AWS_DEFAULT_REGION: ${S3_REGION:-ap-southeast-3}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        for i in $(seq 1 30); do
+          aws --endpoint-url http://seaweedfs:8333 s3api head-bucket --bucket ${S3_BUCKET:-cctv-media} 2>/dev/null && exit 0;
+          aws --endpoint-url http://seaweedfs:8333 s3 mb s3://${S3_BUCKET:-cctv-media} && exit 0;
+          sleep 2;
+        done; exit 1
+    restart: "no"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-cctv}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-cctv}
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    volumes:
+      - ./infra/keycloak/realm-cctv.json:/opt/keycloak/data/import/realm-cctv.json:ro
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ backend
+  backend-api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: cctv-vision/backend:local
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      CCTV_MIGRATE_ON_START: "true"
+    ports: ["8000:8000"]
+    volumes:
+      - backend-data:/srv/backend/data
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      create-bucket: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/healthz', timeout=3).status == 200 else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  backend-worker:
+    image: cctv-vision/backend:local
+    restart: unless-stopped
+    command: ["python", "-m", "app.workers.main"]
+    environment:
+      <<: *backend-env
+    volumes:
+      - backend-data:/srv/backend/data
+    depends_on:
+      backend-api: { condition: service_healthy }
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: cctv-vision/frontend:local
+    restart: unless-stopped
+    ports: ["3000:80"]
+    depends_on:
+      backend-api: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ demo
+  seed-demo:
+    profiles: ["demo"]
+    image: cctv-vision/backend:local
+    command: ["python", "-m", "app.cli", "seed-demo", "--history-days", "${DEMO_HISTORY_DAYS:-28}"]
+    environment:
+      <<: *backend-env
+    depends_on:
+      backend-api: { condition: service_healthy }
+    restart: "no"
+
+  edge-kemang:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: edge/Dockerfile
+    image: cctv-vision/edge:local
+    restart: unless-stopped
+    environment:
+      <<: *edge-env
+      EDGE_DEVICE_ID: edge-kemang
+      EDGE_TOKEN: ${DEMO_EDGE_TOKEN_KEMANG:-cctv_edge_demokmg0_kemang-dev-only-change-me}
+      EDGE_SIM_SEED: "11"
+    volumes:
+      - edge-kemang-data:/data
+    ports: ["8090:8090"]
+    depends_on:
+      seed-demo: { condition: service_completed_successfully }
+
+  edge-senopati:
+    profiles: ["demo"]
+    image: cctv-vision/edge:local
+    restart: unless-stopped
+    environment:
+      <<: *edge-env
+      EDGE_DEVICE_ID: edge-senopati
+      EDGE_TOKEN: ${DEMO_EDGE_TOKEN_SENOPATI:-cctv_edge_demosnp0_senopati-dev-only-change-me}
+      EDGE_SIM_SEED: "29"
+      EDGE_SIM_TRAFFIC: "0.8"
+    volumes:
+      - edge-senopati-data:/data
+    ports: ["8091:8090"]
+    depends_on:
+      edge-kemang: { condition: service_started }
+
+  # ------------------------------------------------------------------ real cameras on this host
+  mediamtx:
+    profiles: ["edge"]
+    image: bluenviron/mediamtx:1
+    restart: unless-stopped
+    volumes:
+      - ./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro
+      - recordings:/recordings
+    ports: ["8554:8554", "8888:8888", "8889:8889", "9997:9997"]
+
+  camera-file:
+    # Loops ./data/sample.mp4 into rtsp://mediamtx:8554/demo (use it as a camera stream URL).
+    profiles: ["edge"]
+    image: linuxserver/ffmpeg:7.0.2
+    restart: unless-stopped
+    volumes:
+      - ./data:/media:ro
+    command: >
+      -re -stream_loop -1 -i /media/sample.mp4 -an -c:v libx264 -preset veryfast -tune zerolatency
+      -f rtsp -rtsp_transport tcp rtsp://mediamtx:8554/demo
+    depends_on: [mediamtx]
+
+  # ------------------------------------------------------------------ MLOps
+  mlflow:
+    profiles: ["ml"]
+    image: ghcr.io/mlflow/mlflow:v2.16.2
+    restart: unless-stopped
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
+    volumes:
+      - mlflow:/mlflow
+    ports: ["5000:5000"]
+
+volumes:
+  pgdata:
+  chdata:
+  natsdata:
+  s3data:
+  backend-data:
+  edge-kemang-data:
+  edge-senopati-data:
+  recordings:
+  mlflow:

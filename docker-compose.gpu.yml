@@ -1,0 +1,54 @@
+# GPU override for edge boxes (NVIDIA Container Toolkit required).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile demo up -d
+#
+# Place exported models in ./models (see models/README.md):
+#   models/rfdetr-medium-store.onnx (+ .classes.json), models/rtmpose-m.onnx,
+#   models/role_head.npz (+ SigLIP 2 encoder ONNX), models/activity.onnx, models/osnet_x0_25.onnx
+
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+services:
+  edge-kemang:
+    <<: *gpu
+    build:
+      context: .
+      dockerfile: edge/Dockerfile.gpu
+    image: cctv-vision/edge-gpu:local
+    environment:
+      EDGE_DETECTOR: onnx
+      EDGE_DETECTOR_MODEL: /models/rfdetr-medium-store.onnx
+      EDGE_POSE: onnx
+      EDGE_POSE_MODEL: /models/rtmpose-m.onnx
+      EDGE_ROLE: onnx
+      EDGE_ROLE_MODEL: /models/siglip2-vision.onnx
+      EDGE_ROLE_HEAD: /models/role_head.npz
+      EDGE_ACTIVITY_MODEL: /models/activity.onnx
+      EDGE_REID_MODEL: /models/osnet_x0_25.onnx
+      EDGE_FACE_MODEL: /models/face_detection_yunet_2023mar.onnx
+    volumes:
+      - ./models:/models:ro
+
+  edge-senopati:
+    <<: *gpu
+    image: cctv-vision/edge-gpu:local
+    environment:
+      EDGE_DETECTOR: onnx
+      EDGE_DETECTOR_MODEL: /models/rfdetr-medium-store.onnx
+      EDGE_POSE: onnx
+      EDGE_POSE_MODEL: /models/rtmpose-m.onnx
+      EDGE_ROLE: onnx
+      EDGE_ROLE_MODEL: /models/siglip2-vision.onnx
+      EDGE_ROLE_HEAD: /models/role_head.npz
+      EDGE_ACTIVITY_MODEL: /models/activity.onnx
+      EDGE_REID_MODEL: /models/osnet_x0_25.onnx
+      EDGE_FACE_MODEL: /models/face_detection_yunet_2023mar.onnx
+    volumes:
+      - ./models:/models:ro
