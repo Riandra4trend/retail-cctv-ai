@@ -1,0 +1,42 @@
+/* Live view tiles (base grid/tile styles live in styles/editor.css). */
+.live-toolbar {
+  align-items: center;
+}
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+}
+.live-badge--live {
+  background: #0b7a0b;
+}
+.live-badge--warn {
+  background: #8a5a00;
+}
+.live-badge--bad {
+  background: #b02b2b;
+}
+.live-tile__btn {
+  --btn-fg: #ffffff;
+  --btn-hover: rgba(255, 255, 255, 0.16);
+}
+.live-tile .btn {
+  color: #ffffff;
+}
+.live-tile__state .btn {
+  --btn-bg: rgba(255, 255, 255, 0.12);
+  --btn-border: rgba(255, 255, 255, 0.3);
+  --btn-hover: rgba(255, 255, 255, 0.22);
+}
+.live-tile__bar--bottom {
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}

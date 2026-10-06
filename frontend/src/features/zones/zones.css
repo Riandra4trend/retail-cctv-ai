@@ -1,0 +1,37 @@
+/* Zone editor side panel. */
+.zones-list {
+  max-height: 340px;
+  overflow-y: auto;
+}
+.zones-list__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: 10px var(--sp-5);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.zones-list li:last-child .zones-list__item {
+  border-bottom: 0;
+}
+.zones-list__item:hover {
+  background: var(--surface-2);
+}
+.zones-list__item.is-selected {
+  background: var(--accent-soft);
+}
+.zones-list__item:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+.zones-list__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}

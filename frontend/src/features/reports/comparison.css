@@ -1,0 +1,116 @@
+/* Multi-store comparison (CV-FR-94). */
+
+.comparison-table th {
+  white-space: normal;
+  vertical-align: bottom;
+  min-width: 76px;
+}
+.comparison-table thead th.num .th-sort {
+  justify-content: flex-end;
+  text-align: right;
+}
+.comparison-table thead .th-sort {
+  text-align: left;
+}
+.comparison-table .th-sort svg {
+  flex-shrink: 0;
+  opacity: 0.55;
+}
+.comparison-table th[aria-sort='ascending'] .th-sort,
+.comparison-table th[aria-sort='descending'] .th-sort {
+  color: var(--text);
+}
+.comparison-table th[aria-sort='ascending'] .th-sort svg,
+.comparison-table th[aria-sort='descending'] .th-sort svg {
+  opacity: 1;
+}
+
+/* Store name is the row header: look like a regular cell, not a column header. */
+.comparison-table tbody th {
+  position: static;
+  z-index: auto;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  min-width: 150px;
+}
+.comparison-table tbody tr:hover th {
+  background: var(--surface-2);
+}
+.comparison-table__code {
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.comparison-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* Outliers: tinted cell + inset bar + chevron icon + screen-reader text (never colour alone). */
+.comparison-table td.comparison-outlier,
+.comparison-table tbody tr:hover td.comparison-outlier {
+  background: var(--warning-soft);
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+.comparison-outlier__icon {
+  color: var(--warning-text);
+  flex-shrink: 0;
+}
+
+.comparison-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.comparison-change--up {
+  color: var(--success-text);
+}
+.comparison-change--down {
+  color: var(--critical-text);
+}
+.comparison-change--flat {
+  color: var(--text-muted);
+}
+
+.comparison-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.comparison-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.comparison-legend__swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--warning-soft);
+  box-shadow: inset 3px 0 0 var(--warning);
+  color: var(--warning-text);
+}
+.comparison-legend__note {
+  flex-basis: 100%;
+  color: var(--text-muted);
+}
+
+.comparison-stale {
+  padding: var(--sp-3) var(--sp-5) 0;
+}

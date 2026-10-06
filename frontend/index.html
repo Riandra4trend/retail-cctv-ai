@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Store & Workforce Vision — CCTV analytics for retail and cafés" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Store Vision</title>
+    <script>
+      // Apply the saved theme and language before first paint (no flash of the wrong theme).
+      (function () {
+        try {
+          var pref = localStorage.getItem('cctv.theme') || 'system';
+          var dark =
+            pref === 'dark' ||
+            (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+          var lang = localStorage.getItem('cctv.lang');
+          if (lang === 'en' || lang === 'id') document.documentElement.lang = lang;
+        } catch (e) {
+          /* storage unavailable: keep defaults */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Store Vision needs JavaScript. / Store Vision memerlukan JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

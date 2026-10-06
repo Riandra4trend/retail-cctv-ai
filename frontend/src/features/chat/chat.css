@@ -1,0 +1,113 @@
+/* Ask the store chat. */
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 520px;
+}
+.chat > .card__body--flush {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: 0;
+}
+.chat__messages {
+  flex: 1 1 auto;
+  min-height: 320px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.chat__empty {
+  margin: auto;
+  text-align: center;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 420px;
+}
+.chat__msg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: min(640px, 92%);
+}
+.chat__msg--user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.chat__msg--assistant {
+  align-self: flex-start;
+}
+.chat__bubble {
+  padding: 10px 14px;
+  border-radius: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.chat__msg--user .chat__bubble {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-bottom-right-radius: 4px;
+}
+.chat__msg--user.is-failed .chat__bubble {
+  background: var(--critical-soft);
+  color: var(--text);
+}
+.chat__msg--assistant .chat__bubble {
+  background: var(--surface-3);
+  border-bottom-left-radius: 4px;
+}
+.chat__typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.chat__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+.chat__tools {
+  font-size: var(--fs-sm);
+}
+.chat__tools summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.chat__tools ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.chat__notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  align-items: flex-start;
+  padding: 0 var(--sp-5) var(--sp-3);
+}
+.chat__composer {
+  border-top: 1px solid var(--border);
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+@media (max-width: 640px) {
+  .chat__messages,
+  .chat__composer {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+  }
+}

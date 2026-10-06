@@ -1,0 +1,88 @@
+/* Narrative summaries (CV-FR-95). */
+
+.summaries-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.summaries-sections {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-5);
+}
+@media (max-width: 960px) {
+  .summaries-sections {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+}
+
+.summaries-section__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text);
+}
+.summaries-section__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.summaries-section__list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.summaries-section__list li > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.summaries-section--highlights svg {
+  color: var(--success-text);
+}
+.summaries-section--concerns svg {
+  color: var(--warning-text);
+}
+.summaries-section--recommendations svg {
+  color: var(--accent-text);
+}
+
+.summaries-metrics {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+}
+.summaries-metrics > summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.summaries-metrics[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+.summaries-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.summaries-period-label {
+  display: block;
+  margin-bottom: 6px;
+}

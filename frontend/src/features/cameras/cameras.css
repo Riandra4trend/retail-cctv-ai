@@ -1,0 +1,118 @@
+/* Cameras: list, add-camera options, probe preview and calibration point stages. */
+.cameras-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+}
+.cameras-url {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.cameras-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.cameras-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.cameras-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.cameras-option:hover {
+  border-color: var(--border-strong);
+}
+.cameras-option.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.cameras-option input {
+  margin-top: 3px;
+}
+.cameras-option__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cameras-probe {
+  display: grid;
+  gap: var(--sp-3);
+}
+.cameras-probe__preview {
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--video-bg);
+  max-width: 420px;
+}
+.cameras-probe__preview img {
+  width: 100%;
+  height: auto;
+}
+.cameras-point-stage {
+  position: absolute;
+  inset: 0;
+}
+.cameras-point-stage__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  outline: none;
+}
+.cameras-point-stage__svg:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+.cameras-point-stage__svg.is-disabled {
+  cursor: default;
+}
+.cameras-point {
+  cursor: grab;
+}
+.cameras-point__hit {
+  fill: transparent;
+}
+.cameras-point__dot {
+  fill: #2a78d6;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+.cameras-point__ring {
+  fill: none;
+  stroke: #fab219;
+  stroke-width: 3;
+}
+.cameras-point__label {
+  font: 700 11px var(--font-sans);
+  fill: #ffffff;
+  pointer-events: none;
+}
+.cameras-point.is-pending .cameras-point__dot {
+  fill: #8a8880;
+  stroke-dasharray: 3 2;
+}
+.cameras-point.is-warn .cameras-point__dot {
+  fill: #d03b3b;
+}
+.cameras-point.is-outside {
+  opacity: 0.6;
+}

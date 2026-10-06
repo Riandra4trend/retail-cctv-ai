@@ -1,0 +1,132 @@
+/* Workforce report (CV-FR-92 / CV-FR-33). Selectors are prefixed with `workforce-`. */
+
+.workforce-field-label {
+  display: block;
+}
+
+.workforce-notes {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
+
+.workforce-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 128px;
+}
+.workforce-meter .meter {
+  flex: 1 1 64px;
+  min-width: 48px;
+}
+.workforce-meter__value {
+  min-width: 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.workforce-table tfoot th,
+.workforce-table tfoot td {
+  font-weight: 650;
+  border-top: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+.workforce-table th[scope='row'] {
+  font-weight: 600;
+  text-align: left;
+}
+
+/* ------------------------------------------------------------------ individual timelines */
+.workforce-tl {
+  --workforce-tl-meta: 220px;
+  display: flex;
+  flex-direction: column;
+}
+.workforce-tl__axis {
+  position: relative;
+  height: 18px;
+  margin-left: calc(var(--workforce-tl-meta) + var(--sp-3));
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.workforce-tl__tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.workforce-tl__tick--first {
+  transform: none;
+}
+.workforce-tl__tick--last {
+  transform: translateX(-100%);
+}
+.workforce-tl__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.workforce-tl__row {
+  display: grid;
+  grid-template-columns: var(--workforce-tl-meta) minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--border);
+}
+.workforce-tl__meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.workforce-tl__meta strong {
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.workforce-tl__bar {
+  position: relative;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-inset);
+  background-image: linear-gradient(to right, var(--chart-grid) 1px, transparent 1px);
+  background-size: calc(100% / var(--workforce-tl-hours, 24)) 100%;
+  overflow: hidden;
+}
+.workforce-tl__seg {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 2px;
+  border-radius: 2px;
+}
+.workforce-tl__seg--outside,
+.workforce-swatch--outside {
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.7) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+.workforce-tl__seg--outside {
+  top: 0;
+  bottom: 0;
+}
+.workforce-swatch--outside {
+  background-color: var(--chart-muted);
+}
+
+@media (max-width: 640px) {
+  .workforce-tl__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-1);
+  }
+  .workforce-tl__axis {
+    margin-left: 0;
+  }
+  .workforce-tl__tick--minor {
+    display: none;
+  }
+}
