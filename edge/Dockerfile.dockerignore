@@ -1,0 +1,9 @@
+# BuildKit: patterns relative to the build context (repository root)
+**
+!contracts/pyproject.toml
+!contracts/cctv_contracts/**
+!edge/pyproject.toml
+!edge/README.md
+!edge/edge_agent/**
+**/__pycache__
+**/*.pyc

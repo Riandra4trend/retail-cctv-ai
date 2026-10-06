@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edge-agent"
+version = "0.1.0"
+description = "Edge agent of the Retail/Cafe CCTV AI product: perception, analytics, rules, events and media on the store edge box"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "cctv-contracts",
+  "numpy>=1.26",
+  "opencv-python-headless>=4.9",
+  "scipy>=1.11",
+  "pydantic>=2.7,<3",
+  "pydantic-settings>=2.2",
+  "httpx>=0.27",
+  "nats-py>=2.7",
+  "aiohttp>=3.9",
+  "prometheus-client>=0.20",
+  "psutil>=5.9",
+  "imageio-ffmpeg>=0.5",
+]
+
+[project.optional-dependencies]
+# GPU inference (TensorRT -> CUDA -> CPU execution providers). The CPU image installs plain onnxruntime.
+onnx = ["onnxruntime-gpu>=1.17"]
+rfdetr = ["rfdetr>=1.2", "torch>=2.2"]
+siglip = ["transformers>=4.49", "torch>=2.2"]
+mediapipe = ["mediapipe>=0.10"]
+zen = ["zen-engine>=0.30"]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "zen-engine>=0.30", "onnx>=1.15"]
+
+[project.scripts]
+edge-agent = "edge_agent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["edge_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = ["slow: long accuracy runs (deselected by default; run with -m slow)"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning:nats.*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+# The agent must survive any failure of an optional backend, a camera or the uplink: broad
+# `except Exception` at those boundaries is deliberate (the error is logged and the loop goes on).
+# `int(round(x))` is kept on purpose because x is often a NumPy scalar.
+ignore = ["BLE001", "RUF046"]
