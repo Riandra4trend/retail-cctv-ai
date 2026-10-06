@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Runtime data (never commit footage, clips, models or secrets)
+data/
+edge/data/
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+*.mp4
+*.webm
+sim.jsonl
+*.onnx
+*.engine
+*.pt
+*.pth
+models/*
+!models/README.md
+.env
+*.local.env
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
