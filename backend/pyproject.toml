@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cctv-backend"
+version = "0.1.0"
+description = "Cloud backend for the retail/cafe CCTV AI product (PRD 1: Store & Workforce Vision)"
+requires-python = ">=3.12"
+dependencies = [
+  "cctv-contracts",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy[asyncio]>=2.0.30",
+  "aiosqlite>=0.20",
+  "asyncpg>=0.29",
+  "alembic>=1.13",
+  "pydantic>=2.7,<3",
+  "pydantic-settings>=2.3",
+  "email-validator>=2.1",
+  "httpx>=0.27",
+  "nats-py>=2.7",
+  "pyjwt[crypto]>=2.8",
+  "cryptography>=42",
+  "python-multipart>=0.0.9",
+  "boto3>=1.34",
+  "clickhouse-connect>=0.7",
+  "litellm>=1.40",
+  "apscheduler>=3.10,<4",
+  "prometheus-client>=0.20",
+  "pillow>=10.3",
+  "numpy>=1.26",
+  "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=8",
+  "pytest-asyncio>=0.23",
+  "respx>=0.21",
+]
+
+[project.scripts]
+cctv-backend = "app.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
+filterwarnings = [
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+  "ignore::DeprecationWarning:litellm.*",
+  "ignore::DeprecationWarning:pydantic.*",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
