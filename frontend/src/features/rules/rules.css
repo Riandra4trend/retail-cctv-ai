@@ -1,0 +1,100 @@
+/* Rules list, template gallery and natural-language box. */
+.rules-page__panel {
+  min-width: 0;
+}
+.rules-toolbar__search {
+  min-width: 220px;
+  flex: 1 1 240px;
+}
+.rules-table__rule {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+}
+.rules-table__name {
+  font-weight: 650;
+}
+.rules-description {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.rules-table__actions {
+  display: flex;
+  gap: 2px;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.rules-table__row--off td {
+  color: var(--text-muted);
+}
+.rules-gallery {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.rules-gallery__title {
+  font-size: var(--fs-md);
+  font-weight: 650;
+  margin: var(--sp-2) 0;
+}
+.rules-template {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  min-width: 0;
+}
+.rules-template--starter {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-soft);
+}
+.rules-template__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+}
+.rules-template__name {
+  font-weight: 650;
+}
+.rules-template__desc {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.rules-template__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.rules-nl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.rules-nl__examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.rules-nl__result {
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.rules-nl__warnings {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-sm);
+  color: var(--warning-text);
+}

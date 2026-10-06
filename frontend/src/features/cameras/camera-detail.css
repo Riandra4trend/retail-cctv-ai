@@ -1,0 +1,21 @@
+/* Camera detail: calibration overlays and layout helpers. */
+.grid-2 > .span-2 {
+  grid-column: 1 / -1;
+}
+.calibration-grid,
+.calibration-floor-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.calibration-grid polyline {
+  fill: none;
+  stroke: #1baf7a;
+  stroke-width: 1.5;
+  stroke-opacity: 0.85;
+  vector-effect: non-scaling-stroke;
+}
+.calibration-floor-grid line {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}

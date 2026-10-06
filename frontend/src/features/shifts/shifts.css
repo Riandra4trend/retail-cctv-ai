@@ -1,0 +1,93 @@
+/* Weekly shift timeline. */
+.shift-timeline {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.shift-timeline__row {
+  display: grid;
+  grid-template-columns: 44px minmax(560px, 1fr);
+  align-items: stretch;
+  gap: 8px;
+}
+.shift-timeline__axis {
+  height: 18px;
+}
+.shift-timeline__day {
+  align-self: center;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.shift-timeline__track {
+  position: relative;
+  min-height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.shift-timeline__axis .shift-timeline__track {
+  background: none;
+  border: 0;
+  min-height: 18px;
+}
+.shift-timeline__tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.shift-timeline__tick:first-child {
+  transform: none;
+}
+.shift-timeline__tick:last-child {
+  transform: translateX(-100%);
+}
+.shift-timeline__grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--chart-grid);
+}
+.shift-timeline__bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bar-color) 22%, var(--surface));
+  border: 1.5px solid var(--bar-color);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.shift-timeline__bar.from-prev {
+  border-left-style: dashed;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.shift-timeline__bar.to-next {
+  border-right-style: dashed;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.shift-timeline__bar.is-inactive {
+  opacity: 0.45;
+}
+.shift-timeline__break {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, var(--surface) 0 3px, transparent 3px 6px);
+  opacity: 0.85;
+}
+.shift-timeline__label {
+  position: relative;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text);
+}

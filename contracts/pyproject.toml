@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cctv-contracts"
+version = "0.1.0"
+description = "Shared contracts (messages, rules, edge configuration, geometry, schedules) between the CCTV edge agent and the cloud platform"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.7,<3",
+  "numpy>=1.26",
+  "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["cctv_contracts*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

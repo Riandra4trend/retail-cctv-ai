@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "cctv-backend",
+      "credentials": [
+        {
+          "accessKey": "cctv-backend",
+          "secretKey": "cctv-backend-secret-change-me"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

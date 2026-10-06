@@ -1,0 +1,46 @@
+# Edge agent (NVIDIA GPU: ONNX Runtime with CUDA, optional TensorRT). Build context = repo root:
+#   docker build -f edge/Dockerfile.gpu -t cctv-edge-gpu .
+#   docker build -f edge/Dockerfile.gpu --build-arg WITH_TENSORRT=1 -t cctv-edge-gpu-trt .
+# Run with the NVIDIA container toolkit: docker run --gpus all ... (compose: deploy.resources.reservations.devices)
+FROM nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04
+
+ARG WITH_TENSORRT=0
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Ubuntu 24.04 ships Python 3.12.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 python3-venv python3-pip ffmpeg libgl1 libglib2.0-0 ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
+
+WORKDIR /app
+COPY contracts/pyproject.toml /app/contracts/pyproject.toml
+COPY contracts/cctv_contracts /app/contracts/cctv_contracts
+COPY edge/pyproject.toml edge/README.md /app/edge/
+COPY edge/edge_agent /app/edge/edge_agent
+
+# onnxruntime-gpu (CUDA 12 / cuDNN 9). TensorRT engines need the TensorRT runtime libraries.
+RUN pip install /app/contracts "/app/edge[onnx,zen]" \
+    && if [ "$WITH_TENSORRT" = "1" ]; then pip install "tensorrt-cu12>=10"; fi
+
+RUN useradd --create-home --uid 10001 edge \
+    && mkdir -p /data /models \
+    && chown -R edge:edge /data /models
+USER edge
+
+ENV EDGE_DATA_DIR=/data \
+    EDGE_MODELS_DIR=/models \
+    EDGE_HTTP_PORT=8090
+VOLUME ["/data"]
+EXPOSE 8090
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
+    CMD python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=4).status == 200 else 1)"
+
+ENTRYPOINT ["python", "-m", "edge_agent"]
+CMD ["run"]

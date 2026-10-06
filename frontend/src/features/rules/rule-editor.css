@@ -1,0 +1,46 @@
+/* Rule builder. */
+.rule-editor__fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.rule-editor__aside {
+  position: sticky;
+  top: calc(var(--topbar-h) + 16px);
+}
+.rule-editor__description {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.rule-window,
+.rule-action {
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.rule-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.rule-action {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  gap: var(--sp-3);
+}
+.rule-duration .field {
+  max-width: 120px;
+}
+@media (max-width: 1100px) {
+  .rule-editor__aside {
+    position: static;
+  }
+}
+@media (max-width: 720px) {
+  .rule-action {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

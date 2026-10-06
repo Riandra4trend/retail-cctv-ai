@@ -1,0 +1,47 @@
+# MediaMTX on the edge box: pulls camera RTSP streams once, records them locally
+# (raw video NEVER leaves the store) and re-streams them to the edge agent.
+#
+# The edge agent reads rtsp://mediamtx:8554/<path>. Configure one path per camera and
+# point the camera's stream URL in the web app to rtsp://<edge-host>:8554/<path>
+# (or directly to the camera if you do not need local recording).
+
+logLevel: info
+
+api: yes
+apiAddress: :9997
+metrics: yes
+metricsAddress: :9998
+
+rtsp: yes
+rtspAddress: :8554
+hls: yes
+hlsAddress: :8888
+webrtc: yes
+webrtcAddress: :8889
+rtmp: no
+srt: no
+
+pathDefaults:
+  # Full-rate recording kept separately from the 5-10 fps analysis stream (PRD model stack).
+  record: yes
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordPartDuration: 1s
+  recordSegmentDuration: 1h
+  # Privacy policy default: raw video is retained for 14 days, then deleted.
+  recordDeleteAfter: 336h
+
+paths:
+  # --- Real cameras (examples) -----------------------------------------------------------
+  # cam01:
+  #   source: rtsp://viewer:CHANGE_ME@192.168.1.64:554/Streaming/Channels/101
+  #   sourceOnDemand: no
+  # cam02:
+  #   source: rtsp://viewer:CHANGE_ME@192.168.1.65:554/cam/realmonitor?channel=1&subtype=0
+  #   sourceOnDemand: no
+
+  # --- Demo ------------------------------------------------------------------------------
+  # Fed by the optional `camera-file` compose service, which loops a local MP4 with ffmpeg.
+  demo:
+    source: publisher
+    record: no

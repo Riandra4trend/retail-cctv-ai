@@ -1,0 +1,185 @@
+/*
+ * Design tokens. Light is the default; dark is selected via [data-theme="dark"] on <html>
+ * (set before first paint from the saved preference or prefers-color-scheme).
+ * Chart series / status colours follow a validated colour-vision-safe palette.
+ */
+:root {
+  color-scheme: light;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --fs-xs: 0.75rem; /* 12 */
+  --fs-sm: 0.8125rem; /* 13 */
+  --fs-base: 0.875rem; /* 14 */
+  --fs-md: 0.9375rem; /* 15 */
+  --fs-lg: 1.125rem; /* 18 */
+  --fs-xl: 1.375rem; /* 22 */
+  --fs-2xl: 1.75rem; /* 28 */
+  --fs-hero: 2.5rem; /* 40 */
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  --sidebar-w: 248px;
+  --topbar-h: 56px;
+  --page-max: 1440px;
+  --gutter: 24px;
+
+  --z-sticky: 20;
+  --z-dropdown: 50;
+  --z-drawer: 60;
+  --z-modal: 70;
+  --z-toast: 80;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 140ms;
+
+  /* Surfaces & ink */
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #fafaf8;
+  --surface-3: #f1f0ec;
+  --surface-inset: #f3f2ee;
+  --overlay: rgba(14, 14, 13, 0.45);
+  --border: #e4e3dc;
+  --border-strong: #cfcdc4;
+  --text: #141413;
+  --text-2: #4d4c48;
+  --text-muted: #67665f;
+  --text-faint: #8a8880;
+  --text-inverse: #ffffff;
+
+  /* Accent */
+  --accent: #2a78d6;
+  --accent-hover: #2369c0;
+  --accent-active: #1c5cab;
+  --accent-fg: #ffffff;
+  --accent-soft: #e8f1fc;
+  --accent-text: #1c5cab;
+  --focus-ring: 0 0 0 3px rgba(42, 120, 214, 0.42);
+
+  /* Status (reserved; always paired with an icon or label) */
+  --success: #0ca30c;
+  --success-text: #0b6e0b;
+  --success-soft: #e7f6e7;
+  --warning: #fab219;
+  --warning-text: #835500;
+  --warning-soft: #fff4d8;
+  --serious: #ec835a;
+  --serious-text: #a2401a;
+  --serious-soft: #fdede5;
+  --critical: #d03b3b;
+  --critical-text: #b02b2b;
+  --critical-soft: #fcebeb;
+  --info: #2a78d6;
+  --info-text: #1c5cab;
+  --info-soft: #e8f1fc;
+  --neutral-soft: #efeee9;
+  --neutral-text: #4d4c48;
+
+  /* Charts (categorical slots in fixed order) */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #4a3aa7;
+  --series-8: #e34948;
+  --chart-grid: #e8e7e1;
+  --chart-axis: #c3c2b7;
+  --chart-text: #67665f;
+  --chart-muted: #b9b7ae;
+
+  --shadow-xs: 0 1px 1px rgba(20, 20, 19, 0.04);
+  --shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.06), 0 1px 1px rgba(20, 20, 19, 0.03);
+  --shadow: 0 4px 12px rgba(20, 20, 19, 0.08), 0 1px 3px rgba(20, 20, 19, 0.05);
+  --shadow-lg: 0 18px 48px rgba(20, 20, 19, 0.16), 0 4px 12px rgba(20, 20, 19, 0.08);
+
+  --skeleton-a: #efeee9;
+  --skeleton-b: #f7f6f2;
+  --video-bg: #0f0f0e;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0e0e0d;
+  --surface: #191918;
+  --surface-2: #1e1e1d;
+  --surface-3: #282826;
+  --surface-inset: #141413;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --border: #2e2e2b;
+  --border-strong: #45443f;
+  --text: #f3f3ef;
+  --text-2: #cfcec5;
+  --text-muted: #a5a39a;
+  --text-faint: #807e76;
+  --text-inverse: #141413;
+
+  --accent: #2a78d6;
+  --accent-hover: #3987e5;
+  --accent-active: #5598e7;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(57, 135, 229, 0.18);
+  --accent-text: #86b6ef;
+  --focus-ring: 0 0 0 3px rgba(85, 152, 231, 0.55);
+
+  --success: #0ca30c;
+  --success-text: #5fd35f;
+  --success-soft: rgba(12, 163, 12, 0.18);
+  --warning: #fab219;
+  --warning-text: #fbc451;
+  --warning-soft: rgba(250, 178, 25, 0.16);
+  --serious: #ec835a;
+  --serious-text: #f4a283;
+  --serious-soft: rgba(236, 131, 90, 0.18);
+  --critical: #d03b3b;
+  --critical-text: #f28080;
+  --critical-soft: rgba(208, 59, 59, 0.2);
+  --info: #3987e5;
+  --info-text: #86b6ef;
+  --info-soft: rgba(57, 135, 229, 0.18);
+  --neutral-soft: #2a2a28;
+  --neutral-text: #cfcec5;
+
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #008300;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+  --chart-grid: #2c2c2a;
+  --chart-axis: #45443f;
+  --chart-text: #a5a39a;
+  --chart-muted: #5c5b55;
+
+  --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.4);
+
+  --skeleton-a: #232322;
+  --skeleton-b: #2c2c2a;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 16px;
+  }
+}
