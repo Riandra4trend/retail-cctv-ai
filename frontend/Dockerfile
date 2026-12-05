@@ -22,7 +22,7 @@ RUN npm run build \
       "$(node -p "require('./dist/health.json').version")" "$APP_ENV" > /app/app-meta.conf
 
 # ---- runtime stage -----------------------------------------------------------------------
-FROM nginx:1.29-alpine AS runtime
+FROM nginx:1.31-alpine AS runtime
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/app-meta.conf /etc/nginx/app-meta/app-meta.conf
