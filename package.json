@@ -4,6 +4,6 @@
   "private": true,
   "description": "Store & Workforce Vision: retail and cafe CCTV analytics. This version is the single version of every component",
   "devDependencies": {
-    "lefthook": "2.1.17"
+    "lefthook": "2.2.4"
   }
 }
