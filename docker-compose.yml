@@ -150,7 +150,7 @@ services:
       retries: 30
 
   create-bucket:
-    image: amazon/aws-cli:2.17.0
+    image: amazon/aws-cli:2.43.2
     depends_on:
       seaweedfs: { condition: service_healthy }
     environment:
