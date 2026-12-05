@@ -30,7 +30,7 @@ rfdetr = ["rfdetr>=1.2", "torch>=2.2"]
 siglip = ["transformers>=4.49", "torch>=2.2"]
 mediapipe = ["mediapipe>=0.10"]
 zen = ["zen-engine>=0.30"]
-test = ["pytest>=8", "pytest-asyncio>=0.23", "zen-engine>=0.30", "onnx>=1.15"]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "zen-engine>=0.30", "onnx>=1.23.2"]
 
 [project.scripts]
 edge-agent = "edge_agent.cli:main"
