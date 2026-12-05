@@ -1,5 +1,5 @@
 # Training / export environment (GPU recommended). Inference on the edge uses edge/ only.
-numpy>=1.26
+numpy>=2.5.5
 opencv-python-headless>=4.9
 scikit-learn>=1.4
 pandas>=2.1
