@@ -4,7 +4,7 @@
 # Worker:  docker run cctv-backend worker               (python -m app.workers.main)
 # APP_VERSION is the root package.json version (served by GET /health and on every log line);
 # without it the image reports "dev".
-FROM python:3.12-slim AS base
+FROM python:3.15-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
