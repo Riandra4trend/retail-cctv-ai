@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any
 
@@ -13,6 +14,7 @@ from cctv_contracts.geometry import GeometryError, validate_polygon
 
 from app.auth.permissions import Perm
 from app.errors import BadRequest, EdgeError, InvalidGeometry, NotFound
+from app.messages import EDGE_INVALID_DISCOVERY, EDGE_INVALID_PROBE, edge_failure_message
 from app.models import Camera, Floor, Zone, ZoneVersion, utcnow
 from app.schemas.cameras import CalibrationIn, CalibrationOut, CameraCreate, CameraOut, CameraUpdate, DiscoverIn, PrivacyMasksIn, ProbeIn
 from app.schemas.common import OkOut
@@ -23,6 +25,7 @@ from app.services.views import camera_view
 
 from .deps import CtxDep, LocaleDep, PrincipalDep, SessionDep, load_store
 
+log = logging.getLogger(__name__)
 router = APIRouter(tags=["cameras"])
 
 
@@ -174,7 +177,8 @@ async def discover(store_id: uuid.UUID, body: DiscoverIn, ctx: CtxDep, session: 
     try:
         result = DiscoverResult.model_validate(data)
     except Exception as exc:
-        raise EdgeError("the edge box sent an invalid discovery result") from exc
+        log.warning("invalid discovery result from the edge box", exc_info=True, extra={"store_id": str(store_id)})
+        raise EdgeError(EDGE_INVALID_DISCOVERY) from exc
     return [c.model_dump(mode="json") for c in result.cameras]
 
 
@@ -184,11 +188,13 @@ async def probe(store_id: uuid.UUID, body: ProbeIn, ctx: CtxDep, session: Sessio
     payload = ProbeCameraPayload(url=body.url)
     reply = await ctx.commands.send(store_id, CommandType.PROBE_CAMERA, payload.model_dump(mode="json"), timeout=payload.timeout_seconds + 4)
     if not reply.ok and not reply.data:
-        return ProbeResult(ok=False, error=reply.error or "probe failed").model_dump()
+        log.warning("camera probe failed on the edge box", extra={"store_id": str(store_id), "edge_code": reply.code, "edge_error": reply.error})
+        return ProbeResult(ok=False, error=edge_failure_message(reply.code)).model_dump()
     try:
         return ProbeResult.model_validate(reply.data).model_dump()
     except Exception as exc:
-        raise EdgeError("the edge box sent an invalid probe result") from exc
+        log.warning("invalid probe result from the edge box", exc_info=True, extra={"store_id": str(store_id)})
+        raise EdgeError(EDGE_INVALID_PROBE) from exc
 
 
 @router.get("/cameras/{camera_id}/snapshot", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})

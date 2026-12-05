@@ -4,8 +4,14 @@
  * - attaches `Authorization: Bearer <token>` and `Accept-Language` to every request,
  * - on 401 asks the auth layer for a silent renew and retries once, then triggers re-login,
  * - turns every non-2xx response into an {@link ApiError} with the server's
- *   `{ error: { code, message, details } }` payload.
+ *   `{ error: { code, message, details, request_id } }` payload; proxy error pages (5xx, 52x) become
+ *   `service_unavailable` and unreadable success bodies become `invalid_response`,
+ * - sends an `X-Request-ID` with every request and keeps the id the server answers with.
  */
+import { API_ERROR_CODE, isServerErrorStatus } from './errorCodes';
+import { apiFailureLog } from './requestLog';
+import { REQUEST_ID_HEADER, requestIdCreate } from './requestId';
+import { isJsonResponse, jsonParse, responseRequestId } from './responseBody';
 import type { ApiErrorBody, Locale, ValidationIssue } from './types';
 
 const RAW_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').trim() || '/api/v1';
@@ -20,13 +26,16 @@ export class ApiError extends Error {
   /** Server error code (`forbidden`, `edge_unavailable`, …) or a client code (`network_error`). */
   readonly code: string;
   readonly details: unknown;
+  /** Id to quote to support; the same id is in the server and proxy logs. */
+  readonly requestId: string | null;
 
-  constructor(status: number, code: string, message: string, details: unknown = null) {
+  constructor(status: number, code: string, message: string, details: unknown = null, requestId: string | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
+    this.requestId = requestId;
   }
 
   /** `details` of a 422 `validation_error`, otherwise an empty list. */
@@ -159,24 +168,41 @@ export interface RequestOptions {
   responseType?: ResponseType;
 }
 
-async function toApiError(res: Response): Promise<ApiError> {
-  let body: unknown = null;
+const INVALID_RESPONSE_MESSAGE = 'The response body is not JSON';
+const BODY_READ_FAILED_MESSAGE = 'The response body could not be read';
+
+async function toApiError(res: Response, requestId: string): Promise<ApiError> {
   const text = await res.text().catch(() => '');
-  if (text) {
-    try {
-      body = JSON.parse(text);
-    } catch {
-      body = null;
-    }
-  }
+  const parsed = text ? jsonParse(text) : null;
+  const body = parsed?.ok ? parsed.value : null;
+  const id = responseRequestId(res, body) ?? requestId;
   const err = (body as ApiErrorBody | null)?.error;
   if (err && typeof err.code === 'string') {
-    return new ApiError(res.status, err.code, err.message || res.statusText, err.details ?? null);
+    return new ApiError(res.status, err.code, err.message || res.statusText, err.details ?? null, id);
   }
-  // FastAPI default `{ detail: ... }` or proxy HTML pages.
+  // A proxy or Cloudflare error page (502/503/504, 52x) instead of the API's own envelope.
+  if (isServerErrorStatus(res.status)) {
+    return new ApiError(res.status, API_ERROR_CODE.SERVICE_UNAVAILABLE, res.statusText || `HTTP ${res.status}`, null, id);
+  }
+  // FastAPI default `{ detail: ... }` or another non-envelope body.
   const detail = (body as { detail?: unknown } | null)?.detail;
   const message = typeof detail === 'string' ? detail : res.statusText || `HTTP ${res.status}`;
-  return new ApiError(res.status, `http_${res.status}`, message, detail ?? null);
+  return new ApiError(res.status, `http_${res.status}`, message, detail ?? null, id);
+}
+
+async function readJson<T>(res: Response, requestId: string): Promise<T> {
+  const text = await res.text().catch(() => null);
+  if (text === null) throw new ApiError(0, API_ERROR_CODE.NETWORK_ERROR, BODY_READ_FAILED_MESSAGE, null, requestId);
+  if (!text) return undefined as T;
+  const parsed = isJsonResponse(res) ? jsonParse(text) : null;
+  if (parsed?.ok) return parsed.value as T;
+  // e.g. an SPA fallback answering /api with index.html and status 200.
+  throw new ApiError(res.status, API_ERROR_CODE.INVALID_RESPONSE, INVALID_RESPONSE_MESSAGE, null, responseRequestId(res, null) ?? requestId);
+}
+
+function failed(method: HttpMethod, url: string, error: ApiError): ApiError {
+  apiFailureLog(method, url, error);
+  return error;
 }
 
 async function send(
@@ -184,10 +210,12 @@ async function send(
   url: string,
   options: RequestOptions,
   token: string | null,
+  requestId: string,
 ): Promise<Response> {
   const headers: Record<string, string> = {
     Accept: options.responseType === 'blob' ? '*/*' : 'application/json',
     'Accept-Language': currentLocale,
+    [REQUEST_ID_HEADER]: requestId,
     ...options.headers,
   };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -204,28 +232,31 @@ async function send(
     return await fetch(url, { method, headers, body, signal: options.signal, credentials: 'same-origin' });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiError(0, 'network_error', error instanceof Error ? error.message : 'Network error');
+    const message = error instanceof Error ? error.message : 'Network error';
+    throw failed(method, url, new ApiError(0, API_ERROR_CODE.NETWORK_ERROR, message, null, requestId));
   }
 }
 
 export async function apiRequest<T>(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {
   const url = apiUrl(path, options.query);
   const useAuth = options.auth !== false;
-  let res = await send(method, url, options, useAuth ? getAccessToken() : null);
+  const requestId = requestIdCreate();
+  let res = await send(method, url, options, useAuth ? getAccessToken() : null, requestId);
 
   if (res.status === 401 && useAuth && authBridge) {
     const fresh = await authBridge.refresh().catch(() => null);
-    if (fresh) res = await send(method, url, options, fresh);
+    if (fresh) res = await send(method, url, options, fresh, requestId);
     if (res.status === 401) authBridge.onUnauthorized();
   }
 
-  if (!res.ok) throw await toApiError(res);
+  if (!res.ok) throw failed(method, url, await toApiError(res, requestId));
 
   const responseType = options.responseType ?? 'json';
   if (res.status === 204 || responseType === 'none') return undefined as T;
   if (responseType === 'blob') return (await res.blob()) as T;
-  const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  return readJson<T>(res, requestId).catch((error: unknown) => {
+    throw isApiError(error) ? failed(method, url, error) : error;
+  });
 }
 
 export const http = {

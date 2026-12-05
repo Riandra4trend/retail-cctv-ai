@@ -16,6 +16,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from cctv_contracts.log_throttle import ThrottledLogger
 from cctv_contracts.subjects import APP_EVENTS_SUBJECT
 
 from app.auth.permissions import Perm
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
     from app.context import AppContext
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 DASHBOARD_INTERVAL_SECONDS = 5.0
 _QUEUE_LIMIT = 200
@@ -179,7 +181,7 @@ class RealtimeHub:
                 try:
                     data = await build_dashboard(self.ctx, session, sid)
                 except Exception:
-                    log.exception("dashboard for store %s failed", sid)
+                    _throttled_logger.exception("dashboard for a store failed", key=f"dashboard:{sid}", extra={"store_id": str(sid)})
                     continue
                 if data is None:
                     continue
@@ -195,7 +197,7 @@ class RealtimeHub:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("dashboard push failed")
+                _throttled_logger.exception("dashboard push failed")
             await asyncio.sleep(max(0.5, DASHBOARD_INTERVAL_SECONDS - (time.monotonic() - started)))
 
 

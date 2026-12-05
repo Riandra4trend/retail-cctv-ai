@@ -1,6 +1,6 @@
 /**
- * Movement heatmap (CV-FR-60): person-seconds per grid cell drawn on the floor plan, or — for
- * uncalibrated cameras — in image space over the camera snapshot.
+ * Movement heatmap (CV-FR-60): person-seconds per grid cell drawn on the floor plan, or (for
+ * uncalibrated cameras) in image space over the camera snapshot.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

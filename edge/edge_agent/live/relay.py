@@ -19,6 +19,7 @@ from uuid import UUID
 
 import cv2
 import numpy as np
+from cctv_contracts.log_throttle import ThrottledLogger
 from cctv_contracts.messages import LiveFrameMeta
 from cctv_contracts.subjects import LIVE_META_HEADER, live_subject
 
@@ -26,6 +27,7 @@ from ..media.blur import blur_boxes
 from ..perception.types import Box
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 LIVE_JPEG_QUALITY = 70
 Publisher = Callable[[str, bytes, dict[str, str]], None]
@@ -128,7 +130,7 @@ class LiveRelay:
         try:
             jpeg, w, h = encode_live_frame(image, s.width, heads, blur)
         except (ValueError, cv2.error) as exc:
-            log.warning("live frame encoding failed: %s", exc)
+            _throttled_logger.warning("live frame encoding failed: %s", exc, key=f"encode:{camera_id}", extra={"camera_id": str(camera_id)})
             return False
         s.seq += 1
         s.last_sent = now

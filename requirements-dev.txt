@@ -1,0 +1,2 @@
+# Repository tooling installed into the root .venv by `make setup-python` and used by `make lint`.
+ruff==0.16.10

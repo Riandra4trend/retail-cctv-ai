@@ -6,7 +6,8 @@
 import type { Locale } from '@/api/types';
 import { safeTimeZone, toDate, toIntlLocale } from './time';
 
-export const EMPTY = '—';
+export const NOT_SET = '-';
+export const EMPTY = NOT_SET;
 
 type DateStyle =
   | 'datetime'

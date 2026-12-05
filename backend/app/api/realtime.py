@@ -17,11 +17,19 @@ from app.auth.principal import Principal, build_principal
 from app.auth.provisioning import resolve_user
 from app.context import AppContext
 from app.errors import AppError, NotFound, Unauthenticated
+from app.messages import (
+    FORBIDDEN,
+    INVALID_JSON,
+    NOT_FOUND,
+    STORE_FORBIDDEN,
+    UNKNOWN_MESSAGE_TYPE,
+    WS_MESSAGES,
+)
 from app.models import Camera
 from app.schemas.analytics import StoreDashboard
 from app.services import audit
 from app.services.dashboard import build_dashboard
-from app.services.live import LiveViewer, status_message
+from app.services.live import LiveViewer
 from app.services.ws_hub import WSClient
 
 from .deps import CtxDep, PrincipalDep, SessionDep, load_store, parse_locale
@@ -32,6 +40,11 @@ router = APIRouter(tags=["realtime"])
 WS_UNAUTHORIZED = 4401
 WS_FORBIDDEN = 4403
 WS_NOT_FOUND = 4404
+
+
+def ws_error(code: str) -> str:
+    """The one WebSocket error shape: ``{"type": "error", "code", "message"}``."""
+    return json.dumps({"type": "error", "code": code, "message": WS_MESSAGES[code]})
 
 
 @router.get("/stores/{store_id}/dashboard", response_model=StoreDashboard)
@@ -88,7 +101,7 @@ async def realtime_ws(websocket: WebSocket) -> None:
             try:
                 msg = json.loads(raw)
             except ValueError:
-                client.enqueue(json.dumps({"type": "error", "message": "invalid JSON"}))
+                client.enqueue(ws_error(INVALID_JSON))
                 continue
             kind = msg.get("type") if isinstance(msg, dict) else None
             if kind == "ping":
@@ -104,7 +117,7 @@ async def realtime_ws(websocket: WebSocket) -> None:
                 client.enqueue(json.dumps({"type": "subscribed", "store_ids": [str(s) for s in allowed]}))
                 await _initial_dashboards(ctx, client, allowed)
             else:
-                client.enqueue(json.dumps({"type": "error", "message": "unknown message type"}))
+                client.enqueue(ws_error(UNKNOWN_MESSAGE_TYPE))
     except WebSocketDisconnect:
         pass
     except Exception:
@@ -160,12 +173,13 @@ async def live_ws(websocket: WebSocket, camera_id: uuid.UUID) -> None:
     async with ctx.db.session() as session:
         cam = await session.get(Camera, camera_id)
         if cam is None or cam.deleted_at is not None:
-            await websocket.send_text(status_message("error", "camera not found"))
-            await websocket.close(code=WS_NOT_FOUND, reason="not_found")
+            await websocket.send_text(ws_error(NOT_FOUND))
+            await websocket.close(code=WS_NOT_FOUND, reason=NOT_FOUND)
             return
         if not principal.can(Perm.LIVE_VIEW, cam.store_id):
-            await websocket.send_text(status_message("error", "forbidden"))
-            await websocket.close(code=WS_FORBIDDEN, reason="store_forbidden" if cam.store_id not in principal.store_permissions else "forbidden")
+            reason = STORE_FORBIDDEN if cam.store_id not in principal.store_permissions else FORBIDDEN
+            await websocket.send_text(ws_error(reason))
+            await websocket.close(code=WS_FORBIDDEN, reason=reason)
             return
         store_id = cam.store_id
         audit.record(

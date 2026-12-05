@@ -16,6 +16,7 @@ import { Field, Input, Select } from '@/components/ui/Form';
 import { Card, DescriptionList, PageHeader } from '@/components/ui/Layout';
 import { Drawer } from '@/components/ui/Modal';
 import { presetRange, type DateRange } from '@/lib/dateRange';
+import { NOT_SET } from '@/lib/format';
 import { JsonViewer } from './components/JsonViewer';
 import { useOrgPermission } from './components/useOrgPermission';
 import { AUDIT_ACTIONS, AUDIT_RESOURCE_TYPES, auditActionKey, auditResourcePath, buildAuditFilters, isKnownAuditAction, isUuid, type AuditFilterForm } from './utils/audit';
@@ -126,8 +127,8 @@ export default function AuditLogPage() {
                         {log.resource_type}
                         {log.resource_id ? <span className="mono faint"> · {log.resource_id.slice(0, 8)}</span> : null}
                       </td>
-                      <td className="text-sm">{log.store_id ? (stores.find((s) => s.id === log.store_id)?.name ?? log.store_id.slice(0, 8)) : '—'}</td>
-                      <td className="mono text-xs">{log.ip ?? '—'}</td>
+                      <td className="text-sm">{log.store_id ? (stores.find((s) => s.id === log.store_id)?.name ?? log.store_id.slice(0, 8)) : NOT_SET}</td>
+                      <td className="mono text-xs">{log.ip ?? NOT_SET}</td>
                       <td>
                         <Button size="sm" variant="ghost" onClick={() => setSelected(log)}>
                           {t('common.details')}
@@ -158,9 +159,9 @@ export default function AuditLogPage() {
                     return path ? <Link to={path}>{text}</Link> : <span className="break-all">{text}</span>;
                   })(),
                 },
-                { label: t('common.store'), value: selected.store_id ? (stores.find((s) => s.id === selected.store_id)?.name ?? selected.store_id) : '—' },
-                { label: t('admin.audit.ip'), value: selected.ip ?? '—' },
-                { label: t('admin.audit.userAgent'), value: <span className="text-xs break-all">{selected.user_agent ?? '—'}</span> },
+                { label: t('common.store'), value: selected.store_id ? (stores.find((s) => s.id === selected.store_id)?.name ?? selected.store_id) : NOT_SET },
+                { label: t('admin.audit.ip'), value: selected.ip ?? NOT_SET },
+                { label: t('admin.audit.userAgent'), value: <span className="text-xs break-all">{selected.user_agent ?? NOT_SET}</span> },
               ]}
             />
             <JsonViewer value={selected.details} label={t('admin.audit.details')} />

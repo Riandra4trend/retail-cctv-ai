@@ -2,7 +2,9 @@
 
 Idempotent: entities are looked up by natural keys (org name, store code, camera/zone names,
 rule templates, user e-mails) and history inside the window is replaced deterministically
-(seeded random generator, deterministic event ids).
+(seeded random generator, deterministic event ids). Existing cameras and zones are never reset:
+a demo camera switched to a real CCTV or a phone in the web app keeps its stream URL, settings,
+calibration, masks and zones across re-runs (``--reset`` recreates everything).
 """
 
 from __future__ import annotations
@@ -154,32 +156,39 @@ async def _store(session: Any, ctx: AppContext, org: Organization, region: Regio
     floor.plan_key, floor.plan_content_type, floor.plan_width_px, floor.plan_height_px = key, "image/png", w, h
     seed = StoreSeed(key=str(spec["key"]), store=store, floor=floor, scale=1.0 if spec["key"] == "kemang" else 0.88)
 
+    # The seed runs on every `docker compose --profile demo up`. Cameras and zones it created
+    # earlier are left exactly as users changed them in the web app (stream URL - e.g. a real
+    # CCTV or a phone -, enabled, analysis fps, floor, calibration, privacy masks, zone edits and
+    # deletions); only missing ones get the simulator defaults. `--reset` starts from scratch.
     for dcam in DEMO_SCENE.cameras:
         cam = (
-            await session.execute(select(Camera).where(Camera.store_id == store.id, Camera.name == dcam.name, Camera.deleted_at.is_(None)))
-        ).scalar_one_or_none()
-        url = f"sim://{dcam.key}"
+            await session.execute(
+                select(Camera)
+                .where(Camera.store_id == store.id, Camera.name == dcam.name, Camera.deleted_at.is_(None))
+                .order_by(Camera.created_at)
+                .limit(1)
+            )
+        ).scalars().first()
         if cam is None:
-            cam = Camera(id=uuid.uuid4(), store_id=store.id, name=dcam.name, status="unknown", health_flags=[], privacy_masks=[], overlaps_with=[])
+            url = f"sim://{dcam.key}"
+            img_pts, floor_pts = dcam.camera.calibration_points()
+            calib = compute_calibration(
+                floor_id=floor.id,
+                floor_width_m=floor.width_m,
+                floor_height_m=floor.height_m,
+                image_points=img_pts,
+                floor_points=floor_pts,
+                calibrated_at=utcnow(),
+                calibrated_by="seed-demo",
+                locale="en",
+            )
+            cam = Camera(
+                id=uuid.uuid4(), store_id=store.id, name=dcam.name, status="unknown", health_flags=[], privacy_masks=[], overlaps_with=[],
+                stream_url_enc=secrets.encrypt(url), stream_url_masked=secrets.mask_url(url), floor_id=floor.id, enabled=True,
+                analysis_fps=5.0, calibration=calibration_json(calib),
+            )
             session.add(cam)
-        cam.stream_url_enc = secrets.encrypt(url)
-        cam.stream_url_masked = secrets.mask_url(url)
-        cam.floor_id = floor.id
-        cam.enabled = True
-        cam.analysis_fps = 5.0
-        img_pts, floor_pts = dcam.camera.calibration_points()
-        calib = compute_calibration(
-            floor_id=floor.id,
-            floor_width_m=floor.width_m,
-            floor_height_m=floor.height_m,
-            image_points=img_pts,
-            floor_points=floor_pts,
-            calibrated_at=utcnow(),
-            calibrated_by="seed-demo",
-            locale="en",
-        )
-        cam.calibration = calibration_json(calib)
-        await session.flush()
+            await session.flush()
         seed.cameras[dcam.key] = cam
 
     for dcam in DEMO_SCENE.cameras:
@@ -189,9 +198,15 @@ async def _store(session: Any, ctx: AppContext, org: Organization, region: Regio
             if points is None:
                 continue
             dz = DEMO_SCENE.zone(zkey)
+            # Deleted (inactive) zones count as existing, so a zone removed in the web app stays removed.
             zone = (
-                await session.execute(select(Zone).where(Zone.camera_id == cam.id, Zone.name == dz.name, Zone.active.is_(True)))
-            ).scalar_one_or_none()
+                await session.execute(
+                    select(Zone).where(Zone.camera_id == cam.id, Zone.name == dz.name).order_by(Zone.active.desc(), Zone.created_at).limit(1)
+                )
+            ).scalars().first()
+            if zone is not None:
+                seed.zones[zkey] = zone
+                continue
             pts = [[float(x), float(y)] for x, y in points]
             # Lines: in_side is screen-space, so derive it from this camera's projection.
             in_side = DEMO_SCENE.line_in_side(dcam.key, zkey) if dz.type.is_line else dz.in_side
@@ -210,19 +225,15 @@ async def _store(session: Any, ctx: AppContext, org: Organization, region: Regio
                 "floor_points": floor_points,
                 "area_m2": area,
             }
-            if zone is None:
-                zone = Zone(id=uuid.uuid4(), store_id=store.id, camera_id=cam.id, name=dz.name, version=1, active=True, **fields)
-                session.add(zone)
-                await session.flush()
-                session.add(
-                    ZoneVersion(
-                        id=uuid.uuid4(), zone_id=zone.id, version=1, type=dz.type.value, points=pts, in_side=in_side,
-                        floor_points=floor_points, valid_from=utcnow() - timedelta(days=400), created_by="seed-demo",
-                    )
+            zone = Zone(id=uuid.uuid4(), store_id=store.id, camera_id=cam.id, name=dz.name, version=1, active=True, **fields)
+            session.add(zone)
+            await session.flush()
+            session.add(
+                ZoneVersion(
+                    id=uuid.uuid4(), zone_id=zone.id, version=1, type=dz.type.value, points=pts, in_side=in_side,
+                    floor_points=floor_points, valid_from=utcnow() - timedelta(days=400), created_by="seed-demo",
                 )
-            else:
-                for k, v in fields.items():
-                    setattr(zone, k, v)
+            )
             seed.zones[zkey] = zone
     await session.flush()
 
@@ -232,7 +243,7 @@ async def _store(session: Any, ctx: AppContext, org: Organization, region: Regio
             shift = Shift(id=uuid.uuid4(), store_id=store.id, name=ds.name)
             session.add(shift)
         shift.role = ds.role
-        shift.zone_ids = [str(seed.zones[k].id) for k in ds.zone_keys if k in seed.zones]
+        shift.zone_ids = [str(seed.zones[k].id) for k in ds.zone_keys if k in seed.zones and seed.zones[k].active]
         shift.days = list(ds.days)
         shift.start, shift.end = ds.start.strftime("%H:%M"), ds.end.strftime("%H:%M")
         shift.breaks = [{"start": a.strftime("%H:%M"), "end": b.strftime("%H:%M")} for a, b in ds.breaks]

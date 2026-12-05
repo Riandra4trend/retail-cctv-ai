@@ -6,6 +6,8 @@ evaluates the rules at 1 Hz, cuts blurred clips for events and forwards everythi
 durable SQLite outbox to the cloud (NATS JetStream or HTTPS). Raw video never leaves the box.
 """
 
-__version__ = "0.1.0"
+from cctv_contracts.version import app_version
+
+__version__ = app_version()
 
 __all__ = ["__version__"]

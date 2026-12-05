@@ -136,7 +136,7 @@ export const STALL_AFTER_MS = 5000;
 export const MAX_AUTH_FAILURES = 3;
 
 export type LivePhase =
-  /** No camera (disabled) — nothing to do. */
+  /** No camera (disabled): nothing to do. */
   | 'idle'
   /** Socket closed on purpose while the tab is hidden. */
   | 'paused'
@@ -152,7 +152,7 @@ export type LivePhase =
   | 'error'
   /** The socket closed unexpectedly; a reconnect is scheduled at `retryAt`. */
   | 'reconnecting'
-  /** Terminal (camera gone, no access, signed out) — only a manual retry restarts it. */
+  /** Terminal (camera gone, no access, signed out): only a manual retry restarts it. */
   | 'failed';
 
 export type LiveFailure = 'not_found' | 'forbidden' | 'unauthorized';

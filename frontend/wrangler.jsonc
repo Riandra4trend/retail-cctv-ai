@@ -1,0 +1,28 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "retail-cctv-web",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-10-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [{ "pattern": "retail.weaveward.com", "custom_domain": true }],
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/api/*", "/health"]
+	},
+	"vars": {
+		"API_ORIGIN": "https://retail-api.weaveward.com",
+		"ENVIRONMENT": "production"
+	},
+	"observability": {
+		"enabled": true,
+		"redact_query_string": true,
+		"logs": {
+			"enabled": true,
+			"invocation_logs": false
+		}
+	},
+	"upload_source_maps": true
+}

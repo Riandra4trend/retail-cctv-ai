@@ -1,4 +1,4 @@
-# Architecture — Store & Workforce Vision (PRD 1)
+# Architecture: Store & Workforce Vision (PRD 1)
 
 This document is the technical design for the PRD. Requirement IDs (`CV-FR-xx`) refer to the PRD;
 `docs/prd-traceability.md` maps every requirement to code.

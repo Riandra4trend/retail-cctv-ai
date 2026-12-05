@@ -197,7 +197,7 @@ export function isSimplePolygon(poly: readonly PointLike[]): boolean {
   return true;
 }
 
-/** Bottom-centre of a box – the point that touches the floor for a standing person. */
+/** Bottom-centre of a box: the point that touches the floor for a standing person. */
 export function bboxFootPoint(xyxy: readonly number[]): Point {
   return [(xyxy[0]! + xyxy[2]!) / 2, xyxy[3]!];
 }

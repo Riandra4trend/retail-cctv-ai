@@ -7,6 +7,7 @@ produces the same structure from the same metrics.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from datetime import date, datetime, time, timedelta
@@ -81,13 +82,18 @@ async def compute_metrics(ctx: AppContext, session: AsyncSession, store: Store, 
     start_d, end_d, start, end = period_bounds(store, period, day)
     span = end - start
     prev_start, prev_end = start - span, start
-    entries = await an.entries_total(ctx, store, start, end)
-    prev_entries = await an.entries_total(ctx, store, prev_start, prev_end)
-    hours = await an.traffic_by_hour(ctx, store, start, end)
+    # Analytics-store queries open their own connections, so they run concurrently; the queries
+    # below that use the request session stay sequential.
+    entries, prev_entries, hours, per_day, occ_peak, avg_occ_pct = await asyncio.gather(
+        an.entries_total(ctx, store, start, end),
+        an.entries_total(ctx, store, prev_start, prev_end),
+        an.traffic_by_hour(ctx, store, start, end),
+        an.daily_entries(ctx, store, start, end),
+        ctx.analytics.metric_peak(store_id=store.id, metric="store_occupancy", start=start, end=end),
+        an.avg_occupancy_pct(ctx, store, start, end),
+    )
     peak_hour = max(hours, key=lambda h: h["total_entries"]) if any(h["total_entries"] for h in hours) else None
-    per_day = await an.daily_entries(ctx, store, start, end)
     busiest = max(per_day.items(), key=lambda kv: kv[1]) if per_day and any(per_day.values()) else None
-    occ_peak = await ctx.analytics.metric_peak(store_id=store.id, metric="store_occupancy", start=start, end=end)
     queue_wait = await an.avg_queue_wait(ctx, session, store, start, end)
     prev_queue_wait = await an.avg_queue_wait(ctx, session, store, prev_start, prev_end)
     queues = await an.queues(ctx, session, store, None, start, end, "1d")
@@ -113,7 +119,7 @@ async def compute_metrics(ctx: AppContext, session: AsyncSession, store: Store, 
             "peak": round(occ_peak[0]) if occ_peak else None,
             "peak_at_local": to_local(occ_peak[1], store.timezone).strftime("%Y-%m-%d %H:%M") if occ_peak else None,
             "peak_pct": round(100.0 * occ_peak[0] / store.capacity, 1) if occ_peak and store.capacity else None,
-            "avg_pct": await an.avg_occupancy_pct(ctx, store, start, end),
+            "avg_pct": avg_occ_pct,
         },
         "dwell": {
             "median_seconds": await an.median_dwell(ctx, session, store, start, end),
@@ -140,42 +146,66 @@ def _fmt_secs(v: float | None, loc: str) -> str:
     return format_duration(v, loc) if v is not None else "-"
 
 
+_MONTHS = {
+    "id": ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+    "en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+}
+_DAYS = {
+    "id": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"],
+    "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+}
+
+
+def _n(v: float | int, id_: bool) -> str:
+    """Thousands separators and one decimal, with Indonesian punctuation (1.234,5) for ``id``."""
+    text = f"{int(v):,}" if float(v).is_integer() else f"{v:,.1f}"
+    return text.replace(",", "_").replace(".", ",").replace("_", ".") if id_ else text
+
+
+def _signed_pct(v: float, id_: bool) -> str:
+    return f"{'+' if v >= 0 else '-'}{_n(abs(v), id_)}%"
+
+
+def _day_label(iso_day: str, id_: bool) -> str:
+    d = date.fromisoformat(iso_day)
+    loc = "id" if id_ else "en"
+    return f"{_DAYS[loc][d.weekday()]}, {d.day} {_MONTHS[loc][d.month - 1]}"
+
+
 def template_summary(metrics: dict[str, Any], locale: str) -> SummaryContent:
     """Deterministic narrative from the metrics JSON (same structure as the Gemini output)."""
     id_ = not locale.startswith("en")
     t, occ, q, wf, ev = metrics["traffic"], metrics["occupancy"], metrics["queue"], metrics["workforce"], metrics["events"]
     period = metrics["period"]["type"]
-    pname = ("hari ini" if period == "daily" else "minggu ini") if id_ else ("the day" if period == "daily" else "the week")
     change = t.get("entries_change_pct")
     if id_:
-        headline = f"{metrics['store']['name']}: {t['entries']} pengunjung masuk selama {'hari' if period == 'daily' else 'minggu'} ini"
-        if change is not None:
-            headline += f" ({'+' if change >= 0 else ''}{change}% dibanding periode sebelumnya)."
-        else:
-            headline += "."
+        unit = "hari" if period == "daily" else "minggu"
+        # Period-neutral wording: the summary is read after the day/week it describes.
+        headline = f"{metrics['store']['name']}: {_n(t['entries'], True)} pengunjung masuk sepanjang {unit}"
+        headline += f" ({_signed_pct(change, True)} dibanding {unit} sebelumnya)." if change is not None else "."
     else:
-        headline = f"{metrics['store']['name']}: {t['entries']} visitor entries over {pname}"
-        headline += f" ({'+' if change >= 0 else ''}{change}% vs. the previous period)." if change is not None else "."
+        unit = "day" if period == "daily" else "week"
+        headline = f"{metrics['store']['name']}: {_n(t['entries'], False)} visitor entries over the {unit}"
+        headline += f" ({_signed_pct(change, False)} vs. the previous {unit})." if change is not None else "."
     highlights: list[str] = []
     concerns: list[str] = []
     recs: list[str] = []
     if t.get("peak_hour") is not None:
         h = t["peak_hour"]
+        n = _n(t["peak_hour_entries"], id_)
         highlights.append(
-            f"Jam tersibuk {h:02d}:00–{(h + 1) % 24:02d}:00 dengan {t['peak_hour_entries']} pengunjung."
+            f"Jam tersibuk {h:02d}:00–{(h + 1) % 24:02d}:00 dengan {n} pengunjung."
             if id_
-            else f"Busiest hour {h:02d}:00–{(h + 1) % 24:02d}:00 with {t['peak_hour_entries']} entries."
+            else f"Busiest hour {h:02d}:00–{(h + 1) % 24:02d}:00 with {n} entries."
         )
     if t.get("busiest_day"):
-        highlights.append(
-            f"Hari tersibuk {t['busiest_day']} ({t['busiest_day_entries']} pengunjung)."
-            if id_
-            else f"Busiest day {t['busiest_day']} ({t['busiest_day_entries']} entries)."
-        )
+        day, n = _day_label(t["busiest_day"], id_), _n(t["busiest_day_entries"], id_)
+        highlights.append(f"Hari tersibuk {day} ({n} pengunjung)." if id_ else f"Busiest day {day} ({n} entries).")
     if occ.get("peak") is not None:
-        pct = f" ({occ['peak_pct']}% kapasitas)" if id_ and occ.get("peak_pct") is not None else (f" ({occ['peak_pct']}% of capacity)" if occ.get("peak_pct") is not None else "")
-        highlights.append(f"Okupansi puncak {occ['peak']} orang{pct}." if id_ else f"Peak occupancy {occ['peak']} people{pct}.")
-        if occ.get("peak_pct") is not None and occ["peak_pct"] >= 90:
+        peak_pct = occ.get("peak_pct")
+        pct = (f" ({_n(peak_pct, id_)}% kapasitas)" if id_ else f" ({_n(peak_pct, id_)}% of capacity)") if peak_pct is not None else ""
+        highlights.append(f"Okupansi puncak {_n(occ['peak'], id_)} orang{pct}." if id_ else f"Peak occupancy {_n(occ['peak'], id_)} people{pct}.")
+        if peak_pct is not None and peak_pct >= 90:
             concerns.append("Toko hampir penuh pada jam puncak." if id_ else "The store was close to full at peak time.")
             recs.append("Siapkan staf tambahan pada jam puncak." if id_ else "Schedule extra staff around the peak hour.")
     if metrics["dwell"].get("median_seconds") is not None:
@@ -188,33 +218,34 @@ def template_summary(metrics: dict[str, Any], locale: str) -> SummaryContent:
         wait = _fmt_secs(q["avg_wait_seconds"], "id" if id_ else "en")
         ch = q.get("avg_wait_change_pct")
         if ch is not None and ch > 10:
-            concerns.append(f"Waktu tunggu antrean naik {ch}% (rata-rata {wait})." if id_ else f"Queue wait rose {ch}% (average {wait}).")
+            concerns.append(f"Waktu tunggu antrean naik {_n(ch, id_)}% (rata-rata {wait})." if id_ else f"Queue wait rose {_n(ch, id_)}% (average {wait}).")
             recs.append("Buka kasir tambahan saat antrean panjang." if id_ else "Open an extra till when the queue builds up.")
         elif ch is not None and ch < -10:
-            highlights.append(f"Waktu tunggu antrean turun {abs(ch)}% (rata-rata {wait})." if id_ else f"Queue wait fell {abs(ch)}% (average {wait}).")
+            highlights.append(f"Waktu tunggu antrean turun {_n(abs(ch), id_)}% (rata-rata {wait})." if id_ else f"Queue wait fell {_n(abs(ch), id_)}% (average {wait}).")
         elif q["avg_wait_seconds"] > 300:
             concerns.append(f"Rata-rata waktu tunggu antrean {wait}." if id_ else f"Average queue wait was {wait}.")
             recs.append("Tinjau jumlah kasir pada jam sibuk." if id_ else "Review till staffing during busy hours.")
     cov = wf.get("staff_coverage_pct")
     if cov is not None:
         if cov < 85:
-            concerns.append(f"Cakupan staf di zona kerja hanya {cov}%." if id_ else f"Staff coverage of work zones was only {cov}%.")
+            concerns.append(f"Cakupan staf di zona kerja hanya {_n(cov, id_)}%." if id_ else f"Staff coverage of work zones was only {_n(cov, id_)}%.")
             recs.append("Pastikan zona kerja terisi sesuai jadwal shift." if id_ else "Make sure work zones are staffed as scheduled.")
         else:
-            highlights.append(f"Cakupan staf {cov}%." if id_ else f"Staff coverage {cov}%.")
+            highlights.append(f"Cakupan staf {_n(cov, id_)}%." if id_ else f"Staff coverage {_n(cov, id_)}%.")
     if wf.get("phone_minutes"):
         if wf["phone_minutes"] >= 30:
+            mins = _n(round(wf["phone_minutes"]), id_)
             concerns.append(
-                f"Total {wf['phone_minutes']} menit penggunaan ponsel oleh staf (agregat)."
+                f"Total {mins} menit penggunaan ponsel oleh staf (agregat)."
                 if id_
-                else f"{wf['phone_minutes']} minutes of staff phone use in total (aggregate)."
+                else f"{mins} minutes of staff phone use in total (aggregate)."
             )
             recs.append("Ingatkan kebijakan penggunaan ponsel saat briefing." if id_ else "Remind the team of the phone policy at the briefing.")
     if ev.get("total"):
         highlights.append(
-            f"{ev['total']} kejadian tercatat, {ev.get('open', 0)} masih terbuka."
+            f"{_n(ev['total'], id_)} kejadian tercatat, {_n(ev.get('open', 0), id_)} masih terbuka."
             if id_
-            else f"{ev['total']} events recorded, {ev.get('open', 0)} still open."
+            else f"{_n(ev['total'], id_)} events recorded, {_n(ev.get('open', 0), id_)} still open."
         )
         if ev.get("open", 0) >= 5:
             recs.append("Tinjau dan tutup kejadian yang masih terbuka." if id_ else "Review and close the open events.")

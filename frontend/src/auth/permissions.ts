@@ -4,8 +4,8 @@ import type { Me, Permission, UUID } from '@/api/types';
 export type CanFn = (permission: Permission, storeId?: UUID | null) => boolean;
 
 /**
- * `can(perm)` — granted at org scope or for at least one accessible store.
- * `can(perm, storeId)` — granted at org scope or for that store.
+ * `can(perm)`: granted at org scope or for at least one accessible store.
+ * `can(perm, storeId)`: granted at org scope or for that store.
  */
 export function createCan(me: Pick<Me, 'org_permissions' | 'store_permissions'>): CanFn {
   const org = new Set(me.org_permissions);

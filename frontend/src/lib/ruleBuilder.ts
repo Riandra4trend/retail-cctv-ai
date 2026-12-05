@@ -441,7 +441,7 @@ export function normalizeRuleSpec(spec: RuleSpec, metric: MetricSpecDict | undef
 }
 
 // --------------------------------------------------------------------------------------------
-// Description (mirrors describe_rule) — used until the server's description arrives.
+// Description (mirrors describe_rule), used until the server's description arrives.
 // --------------------------------------------------------------------------------------------
 
 const SUBJECT_LABELS: Record<Locale, Record<RuleSubject, string>> = {

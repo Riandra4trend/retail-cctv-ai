@@ -5,6 +5,7 @@
   (the edge stops publishing when the TTL lapses); the last viewer leaving sends ``live_stop``.
 * Binary frame to the browser: ``[uint32 BE N][N bytes LiveFrameMeta JSON][JPEG]``.
 * Slow clients only ever get the latest frame (older frames are dropped).
+* Status messages carry fixed text and a stable ``code``; what the edge box answered is only logged.
 """
 
 from __future__ import annotations
@@ -18,10 +19,26 @@ import uuid
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from cctv_contracts.commands import CommandType, LiveStartPayload, LiveStopPayload
+from cctv_contracts.commands import (
+    CommandErrorCode,
+    CommandReply,
+    CommandType,
+    LiveStartPayload,
+    LiveStopPayload,
+)
 from cctv_contracts.subjects import LIVE_META_HEADER, live_subject
 
 from app.errors import EdgeError, EdgeTimeout, EdgeUnavailable
+from app.messages import (
+    EDGE_TIMEOUT,
+    EDGE_UNAVAILABLE,
+    INTERNAL_ERROR,
+    LIVE_EDGE_OFFLINE,
+    LIVE_EDGE_TIMEOUT,
+    LIVE_INTERNAL_ERROR,
+    LIVE_NO_FRAMES,
+    edge_failure_message,
+)
 
 from .bus import BusMessage, Subscription
 
@@ -31,6 +48,12 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 NO_FRAME_TIMEOUT = 15.0
+STATE_CONNECTING = "connecting"
+STATE_LIVE = "live"
+STATE_EDGE_OFFLINE = "edge_offline"
+STATE_CAMERA_OFFLINE = "camera_offline"
+STATE_ERROR = "error"
+_LEGACY_OFFLINE_HINTS = ("offline", "no frame", "not running")
 
 
 def pack_frame(meta_json: bytes, jpeg: bytes) -> bytes:
@@ -42,8 +65,19 @@ def unpack_frame(data: bytes) -> tuple[dict[str, Any], bytes]:
     return json.loads(data[4 : 4 + n]), data[4 + n :]
 
 
-def status_message(state: str, message: str | None = None) -> str:
-    return json.dumps({"type": "status", "state": state, "message": message})
+def status_message(state: str, message: str | None = None, code: str | None = None) -> str:
+    return json.dumps({"type": "status", "state": state, "message": message, "code": code})
+
+
+def refused_state(reply: CommandReply) -> tuple[str, str]:
+    """Live state and code for a refused ``live_start``; agents without reply codes are matched on their text."""
+    code = reply.code
+    if code is None:
+        legacy = (reply.error or "").lower()
+        offline = any(hint in legacy for hint in _LEGACY_OFFLINE_HINTS)
+        code = CommandErrorCode.CAMERA_OFFLINE if offline else CommandErrorCode.INTERNAL_ERROR
+    state = STATE_CAMERA_OFFLINE if code == CommandErrorCode.CAMERA_OFFLINE else STATE_ERROR
+    return state, str(code)
 
 
 @dataclass(eq=False)
@@ -81,8 +115,9 @@ class CameraLive:
     viewers: set[LiveViewer] = field(default_factory=set)
     sub: Subscription | None = None
     renew_task: asyncio.Task[None] | None = None
-    state: str = "connecting"
+    state: str = STATE_CONNECTING
     message: str | None = None
+    code: str | None = None
     last_frame: float = 0.0
     started_ok: float = 0.0
 
@@ -110,7 +145,7 @@ class LiveRelay:
                 cam = CameraLive(store_id=store_id, camera_id=camera_id)
                 self.cameras[camera_id] = cam
             cam.viewers.add(viewer)
-        viewer.push_status(status_message(cam.state, cam.message))
+        viewer.push_status(status_message(cam.state, cam.message, cam.code))
         if first:
             try:
                 cam.sub = await self.ctx.bus.subscribe(live_subject(store_id, camera_id), self._frame_handler(cam))
@@ -158,11 +193,11 @@ class LiveRelay:
         except Exception:  # pragma: no cover
             pass
 
-    def _set_state(self, cam: CameraLive, state: str, message: str | None = None) -> None:
-        if cam.state == state and cam.message == message:
+    def _set_state(self, cam: CameraLive, state: str, message: str | None = None, code: str | None = None) -> None:
+        if cam.state == state and cam.message == message and cam.code == code:
             return
-        cam.state, cam.message = state, message
-        text = status_message(state, message)
+        cam.state, cam.message, cam.code = state, message, code
+        text = status_message(state, message, code)
         for v in list(cam.viewers):
             v.push_status(text)
 
@@ -173,8 +208,8 @@ class LiveRelay:
                 return
             data = pack_frame(meta.encode("utf-8"), msg.data)
             cam.last_frame = time.monotonic()
-            if cam.state != "live":
-                self._set_state(cam, "live")
+            if cam.state != STATE_LIVE:
+                self._set_state(cam, STATE_LIVE)
             for v in list(cam.viewers):
                 v.push_frame(data)
 
@@ -188,30 +223,32 @@ class LiveRelay:
         try:
             reply = await self.ctx.commands.send(cam.store_id, CommandType.LIVE_START, payload, timeout=5.0)
         except EdgeUnavailable:
-            self._set_state(cam, "edge_offline", "the store's edge box is offline")
+            self._set_state(cam, STATE_EDGE_OFFLINE, LIVE_EDGE_OFFLINE, EDGE_UNAVAILABLE)
             return
         except EdgeTimeout:
-            self._set_state(cam, "edge_offline", "the store's edge box did not answer")
+            self._set_state(cam, STATE_EDGE_OFFLINE, LIVE_EDGE_TIMEOUT, EDGE_TIMEOUT)
             return
         except EdgeError as exc:
-            self._set_state(cam, "error", exc.message)
+            self._set_state(cam, STATE_ERROR, exc.message, exc.code)
             return
         if not reply.ok:
-            err = (reply.error or "").lower()
-            if "offline" in err or "no frame" in err or "not running" in err:
-                self._set_state(cam, "camera_offline", reply.error)
-            else:
-                self._set_state(cam, "error", reply.error or "live view refused by the edge box")
+            state, code = refused_state(reply)
+            if (cam.state, cam.code) != (state, code):
+                log.warning(
+                    "live view refused by the edge box",
+                    extra={"camera_id": str(cam.camera_id), "edge_code": reply.code, "edge_error": reply.error},
+                )
+            self._set_state(cam, state, edge_failure_message(code), code)
             return
         now = time.monotonic()
         if not cam.started_ok:
             cam.started_ok = now
-        if cam.state in ("edge_offline", "error") and cam.last_frame < now - NO_FRAME_TIMEOUT:
-            self._set_state(cam, "connecting")
-        if cam.state == "live" and cam.last_frame and now - cam.last_frame > NO_FRAME_TIMEOUT:
-            self._set_state(cam, "camera_offline", "no frames received from the camera")
-        elif cam.state == "connecting" and now - cam.started_ok > NO_FRAME_TIMEOUT and not cam.last_frame:
-            self._set_state(cam, "camera_offline", "no frames received from the camera")
+        if cam.state in (STATE_EDGE_OFFLINE, STATE_ERROR) and cam.last_frame < now - NO_FRAME_TIMEOUT:
+            self._set_state(cam, STATE_CONNECTING)
+        if cam.state == STATE_LIVE and cam.last_frame and now - cam.last_frame > NO_FRAME_TIMEOUT:
+            self._set_state(cam, STATE_CAMERA_OFFLINE, LIVE_NO_FRAMES, CommandErrorCode.CAMERA_OFFLINE)
+        elif cam.state == STATE_CONNECTING and now - cam.started_ok > NO_FRAME_TIMEOUT and not cam.last_frame:
+            self._set_state(cam, STATE_CAMERA_OFFLINE, LIVE_NO_FRAMES, CommandErrorCode.CAMERA_OFFLINE)
 
     async def _renew_loop(self, cam: CameraLive) -> None:
         try:
@@ -221,8 +258,8 @@ class LiveRelay:
         except asyncio.CancelledError:
             pass
         except Exception:
-            log.exception("live renew loop for camera %s crashed", cam.camera_id)
-            self._set_state(cam, "error", "internal error")
+            log.exception("live renew loop crashed", extra={"camera_id": str(cam.camera_id)})
+            self._set_state(cam, STATE_ERROR, LIVE_INTERNAL_ERROR, INTERNAL_ERROR)
 
     async def close(self) -> None:
         for cam in list(self.cameras.values()):

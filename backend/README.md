@@ -1,4 +1,4 @@
-# Retail CCTV AI – cloud backend
+# Retail CCTV AI: cloud backend
 
 FastAPI backend for PRD 1 (Store & Workforce Vision). It persists the events, metrics and media that
 edge boxes produce, runs the event workflow, dispatches alerts, serves analytics, reports, dashboards
@@ -61,15 +61,23 @@ docker run cctv-backend worker              # python -m app.workers.main
 docker run cctv-backend python -m app.cli seed-demo --history-days 28
 ```
 
+`/health` (`{status, version}`: the root `package.json` version, or `APP_VERSION` in images),
 `/healthz` (liveness), `/readyz` (database, storage, analytics; NATS reported but optional) and
 `/metrics` (Prometheus) are served at the root.
+
+Every response carries `X-Request-ID` (taken from the request's `X-Request-ID` or Cloudflare's
+`cf-ray`, otherwise generated); error envelopes repeat it as `error.request_id`, and every log line
+written for the request has it as `request_id`. Logs are JSON lines on stdout in production
+(`ts`, `level`, `service`, `version`, `env`, `logger`, `msg` plus fields) and readable text in
+development. Credentials, tokens, cookies, e-mail addresses, phone numbers and SQL parameters are
+masked; uvicorn's access log is replaced by one line per request with the route template.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `python -m app.cli migrate [revision]` | `alembic upgrade head` (same as `alembic upgrade head` in `backend/`) |
-| `python -m app.cli seed-demo [--history-days N] [--reset]` | Demo org "Kopi Senja Group", region, both pilot stores (floors with generated plans, 3 `sim://` cameras each with calibration, zones, shifts, rules, edge devices with the demo tokens), demo users and N days of synthetic history (per-minute rollups, visits, segments, crossings, heatmaps, tables, events with alert deliveries, template summaries, manual counts). Idempotent. |
+| `python -m app.cli seed-demo [--history-days N] [--reset]` | Demo org "Kopi Senja Group", region, both pilot stores (floors with generated plans, 3 `sim://` cameras each with calibration, zones, shifts, rules, edge devices with the demo tokens), demo users and N days of synthetic history (per-minute rollups, visits, segments, crossings, heatmaps, tables, events with alert deliveries, template summaries, manual counts). Idempotent; existing cameras and zones keep their web-app edits (e.g. a demo camera switched to a real CCTV or phone), only `--reset` restores them. |
 | `python -m app.cli create-admin --email you@x.com` | Owner at organization scope (creates the bootstrap org if none) |
 | `python -m app.cli export-openapi [path]` | Writes the OpenAPI document (default `../docs/openapi.json`) |
 
@@ -91,7 +99,8 @@ Empty strings are treated as "unset" for optional values.
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `CCTV_ENV` | `development` | `production` refuses dev auth and the default secret |
-| `CCTV_LOG_LEVEL` / `CCTV_LOG_JSON` | `INFO` / `false` | secrets (URL credentials, tokens, keys) are scrubbed from logs |
+| `CCTV_LOG_LEVEL` (or `LOG_LEVEL`) / `CCTV_LOG_JSON` | `info` in production, `debug` elsewhere / on in production | stdlib or pino level names (`warn`, `fatal`); the image sets `CCTV_LOG_JSON=true` |
+| `APP_VERSION` | `dev` | version reported by `/health` and log lines when no root `package.json` is present (pass `--build-arg APP_VERSION=...` to `docker build`) |
 | `CCTV_SECRET_KEY` | dev value | master secret: Fernet key (camera URLs, channel secrets), media-token HMAC, dev JWT key |
 | `CCTV_DATABASE_URL` | `sqlite+aiosqlite:///backend/data/cctv.db` | `postgresql+asyncpg://...`; plain `postgresql://` / `sqlite:///` are converted |
 | `CCTV_DB_AUTO_CREATE` | `true` | `create_all` on startup for SQLite (Docker image sets `false`; use migrations) |
@@ -101,27 +110,27 @@ Empty strings are treated as "unset" for optional values.
 | `CCTV_PUBLIC_BASE_URL` | empty | public API base; signed media URLs are relative when empty |
 | `CCTV_AUTH_MODE` | `dev` | `oidc` or `dev` |
 | `CCTV_DEV_JWT_SECRET` | derived | HS256 key for dev tokens |
-| `CCTV_OIDC_ISSUER` | – | browser-facing issuer (`iss`), e.g. `http://localhost:8080/realms/cctv` |
-| `CCTV_OIDC_JWKS_URL` | – | in-cluster JWKS URL, e.g. `http://keycloak:8080/realms/cctv/protocol/openid-connect/certs` |
-| `CCTV_OIDC_AUDIENCE` | – | required in `aud` or `azp` when set |
+| `CCTV_OIDC_ISSUER` | - | browser-facing issuer (`iss`), e.g. `http://localhost:8080/realms/cctv` |
+| `CCTV_OIDC_JWKS_URL` | - | in-cluster JWKS URL, e.g. `http://keycloak:8080/realms/cctv/protocol/openid-connect/certs` |
+| `CCTV_OIDC_AUDIENCE` | - | required in `aud` or `azp` when set |
 | `CCTV_OIDC_CLIENT_ID` | `cctv-web` | returned by `/auth/config` |
-| `CCTV_BOOTSTRAP_ADMIN_EMAIL` / `CCTV_BOOTSTRAP_ORG_NAME` | – / `My Organization` | first login becomes org owner (org created if missing) |
+| `CCTV_BOOTSTRAP_ADMIN_EMAIL` / `CCTV_BOOTSTRAP_ORG_NAME` | - / `My Organization` | first login becomes org owner (org created if missing) |
 | `CCTV_NATS_URL` | empty | e.g. `nats://nats:4222`; empty = no NATS (commands answer 503) |
-| `CCTV_NATS_USER` / `CCTV_NATS_PASSWORD` / `CCTV_NATS_TOKEN` | – | optional NATS auth |
+| `CCTV_NATS_USER` / `CCTV_NATS_PASSWORD` / `CCTV_NATS_TOKEN` | - | optional NATS auth |
 | `CCTV_STORAGE_BACKEND` | `local` | `s3` (SeaweedFS) or `local` |
 | `CCTV_STORAGE_LOCAL_PATH` | `backend/data/media` | local backend only |
-| `CCTV_S3_ENDPOINT` / `CCTV_S3_REGION` / `CCTV_S3_BUCKET` | – / `us-east-1` / `cctv-media` | bucket is created when missing |
-| `CCTV_S3_ACCESS_KEY` / `CCTV_S3_SECRET_KEY` | – | |
+| `CCTV_S3_ENDPOINT` / `CCTV_S3_REGION` / `CCTV_S3_BUCKET` | - / `us-east-1` / `cctv-media` | bucket is created when missing |
+| `CCTV_S3_ACCESS_KEY` / `CCTV_S3_SECRET_KEY` | - | |
 | `CCTV_ANALYTICS_BACKEND` | `sql` | `clickhouse` in production |
-| `CCTV_CLICKHOUSE_URL` | – | e.g. `http://clickhouse:8123` (`https` = TLS; user/password/db may be embedded) |
-| `CCTV_CLICKHOUSE_USER` / `_PASSWORD` / `_DATABASE` | `default` / – / `cctv` | DDL is applied idempotently at startup |
+| `CCTV_CLICKHOUSE_URL` | - | e.g. `http://clickhouse:8123` (`https` = TLS; user/password/db may be embedded) |
+| `CCTV_CLICKHOUSE_USER` / `_PASSWORD` / `_DATABASE` | `default` / - / `cctv` | DDL is applied idempotently at startup |
 | `CCTV_GEMINI_API_KEY` | empty | no key = template summaries, rule parser, deterministic chat |
 | `CCTV_LLM_MODEL_SUMMARY` / `_RULES` / `_CHAT` / `_FALLBACK` | `gemini/gemini-3.5-flash-lite` / `gemini/gemini-3.8-flash` / `gemini/gemini-3.8-flash` / `gemini/gemini-2.5-flash` | LiteLLM model ids |
 | `CCTV_LLM_RPM` / `CCTV_LLM_DAILY_REQUEST_BUDGET` / `CCTV_LLM_CACHE_TTL_SECONDS` | `10` / `500` / `21600` | quota protection |
 | `CCTV_LLM_USER_RATE_PER_MINUTE` | `20` | per-user limit for chat / NL rules / summary generation (429) |
-| `CCTV_TELEGRAM_BOT_TOKEN` | – | Telegram alerts |
-| `CCTV_WHATSAPP_TOKEN` / `CCTV_WHATSAPP_PHONE_NUMBER_ID` / `CCTV_WHATSAPP_TEMPLATE_NAME` | – / – / `cctv_alert` | WhatsApp Cloud API template |
-| `CCTV_SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_FROM` / `_STARTTLS` / `_SSL` | – / 587 / – / – / `cctv-alerts@localhost` / true / false | e-mail alerts |
+| `CCTV_TELEGRAM_BOT_TOKEN` | - | Telegram alerts |
+| `CCTV_WHATSAPP_TOKEN` / `CCTV_WHATSAPP_PHONE_NUMBER_ID` / `CCTV_WHATSAPP_TEMPLATE_NAME` | - / - / `cctv_alert` | WhatsApp Cloud API template |
+| `CCTV_SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_FROM` / `_STARTTLS` / `_SSL` | - / 587 / - / - / `cctv-alerts@localhost` / true / false | e-mail alerts |
 | `CCTV_WEBHOOK_SECRET` | derived | default HMAC secret for webhooks without a channel secret |
 | `CCTV_ALERT_MAX_ATTEMPTS` / `CCTV_ALERT_RATE_LIMIT_PER_MINUTE` | `5` / `20` | dispatcher |
 | `CCTV_RUN_WORKERS_IN_API` | `false` | run consumer + dispatcher + scheduler inside the API |

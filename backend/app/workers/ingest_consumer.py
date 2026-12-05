@@ -14,6 +14,7 @@ import logging
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from cctv_contracts.log_throttle import ThrottledLogger
 from cctv_contracts.subjects import (
     INGEST_DUPLICATE_WINDOW_SECONDS,
     INGEST_FILTER,
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
     from app.context import AppContext
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 DURABLE = "backend-ingest"
 BACKOFF_SECONDS = [1, 2, 5, 10, 20, 30, 60, 120, 300]
@@ -110,7 +112,7 @@ class IngestConsumer:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("ingest consumer error; restarting in 5 s")
+                _throttled_logger.exception("ingest consumer error; restarting in 5 s")
                 await _sleep(stop, 5.0)
 
     # ------------------------------------------------------------------ message handling

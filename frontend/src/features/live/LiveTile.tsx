@@ -8,7 +8,7 @@ import { DateTime } from '@/components/DateTime';
 import { IconButton } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { ACTIVITY_STATES, PERSON_ROLES, type ActivityState, type PersonRole } from '@/contracts';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, NOT_SET } from '@/lib/format';
 import { useElementSize, useNow } from '@/lib/hooks';
 import { toIntlLocale } from '@/lib/time';
 import { LiveCanvasRenderer, type OverlayText } from './draw';
@@ -155,7 +155,7 @@ export function LiveTile({
         ) : null}
       </div>
       <div className="live-tile__bar live-tile__bar--bottom text-xs">
-        {stats.lastFrameTs ? <DateTime value={stats.lastFrameTs} storeId={camera.store_id} format="time-seconds" /> : <span>—</span>}
+        {stats.lastFrameTs ? <DateTime value={stats.lastFrameTs} storeId={camera.store_id} format="time-seconds" /> : <span>{NOT_SET}</span>}
         {stats.fps !== null ? <span>{t('live.fps', { fps: formatNumber(stats.fps, lang, { maximumFractionDigits: 1 }) })}</span> : null}
         <span className="grow" />
         {people ? (

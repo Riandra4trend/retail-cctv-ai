@@ -13,6 +13,8 @@ SEVERITY_LABELS = {
     "id": {"critical": "Kritis", "high": "Tinggi", "medium": "Sedang", "low": "Rendah"},
 }
 
+PLACE_SEPARATOR = " · "
+
 _UNITS = {"en": {"people": "people", "people/m2": "people/m²"}, "id": {"people": "orang", "people/m2": "orang/m²"}}
 
 
@@ -74,7 +76,7 @@ def event_title(
     place: str | None,
     locale: str,
 ) -> str:
-    """``"Using phone 3 min — Bar"`` / ``"Menggunakan ponsel 3 mnt — Bar"``."""
+    """``"Using phone 3 min · Bar"`` / ``"Menggunakan ponsel 3 mnt · Bar"``."""
     loc = norm_locale(locale)
     label = metric_label(ev_type, loc)
     detail: str | None = None
@@ -92,7 +94,7 @@ def event_title(
             detail = f"{detail} {dur}" if detail else dur
     title = f"{label} {detail}" if detail else label
     if place:
-        title = f"{title} — {place}"
+        title = f"{title}{PLACE_SEPARATOR}{place}"
     return title[:300]
 
 

@@ -1,22 +1,31 @@
-# Store & Workforce Vision — full stack for local development and the pilot.
+# Store & Workforce Vision: full stack for local development and the pilot.
 #
 #   cp .env.example .env
 #   docker compose --profile demo up -d --build      # cloud stack + 2 simulated edge boxes + demo data
 #   open http://localhost:3000                       # web app (Keycloak users: *@demo.local / demo1234)
 #
 # Profiles:
-#   (none)   cloud platform only: postgres, clickhouse, nats, seaweedfs, keycloak, api, worker, web
-#   demo     + demo seeding + two simulated edge agents (sim:// cameras, no GPU needed)
-#   edge     + MediaMTX for real cameras on this host
-#   ml       + MLflow tracking server
+#   (none)     cloud platform only: postgres, clickhouse, nats, seaweedfs, keycloak, api, worker, web
+#   demo       + demo seeding + two simulated edge agents (sim:// cameras, no GPU needed) + MediaMTX
+#   edge       + MediaMTX only: relays/records real cameras, receives phone streams (RTSP :8554, RTMP :1935)
+#   edge-file  + MediaMTX + `camera-file`, which loops ./data/${CAMERA_FILE:-sample.mp4} into rtsp://mediamtx:8554/demo
+#   ml         + MLflow tracking server
+#
+# Real CCTV, NVR channels and phones: Cameras → Add camera in the web app (docs/connecting-cameras.md).
 #
 # GPU edge boxes: docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile demo up -d
+#
+# Every published port listens on 127.0.0.1 only, except MediaMTX RTSP 8554 and RTMP 1935, which phones on
+# the LAN publish to. To reach another port from the LAN (a phone browser, an edge box on another machine),
+# re-publish it in docker-compose.override.yml, for example `frontend: { ports: !override ["3000:80"] }`.
+# This file is not a production deployment as is: see docs/operations/deployment.md.
 
 name: cctv-vision
 
 x-backend-env: &backend-env
   CCTV_ENV: ${CCTV_ENV:-development}
   CCTV_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  CCTV_LOG_JSON: ${LOG_JSON:-true}
   CCTV_SECRET_KEY: ${CCTV_SECRET_KEY:-dev-only-secret-change-me-0123456789abcdef}
   CCTV_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-cctv}:${POSTGRES_PASSWORD:-cctv}@postgres:5432/${POSTGRES_DB:-cctv}
   CCTV_ANALYTICS_BACKEND: ${ANALYTICS_BACKEND:-clickhouse}
@@ -37,7 +46,7 @@ x-backend-env: &backend-env
   CCTV_OIDC_JWKS_URL: http://keycloak:8080/realms/cctv/protocol/openid-connect/certs
   CCTV_OIDC_AUDIENCE: cctv-api
   CCTV_OIDC_CLIENT_ID: cctv-web
-  CCTV_CORS_ORIGINS: ${PUBLIC_WEB_URL:-http://localhost:3000},http://localhost:5173
+  CCTV_CORS_ORIGINS: ${CORS_ORIGINS:-${PUBLIC_WEB_URL:-http://localhost:3000},http://localhost:5173}
   CCTV_PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
   CCTV_PUBLIC_BASE_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
   CCTV_BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-owner@demo.local}
@@ -82,7 +91,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cctv} -d ${POSTGRES_DB:-cctv}"]
       interval: 5s
@@ -100,7 +109,7 @@ services:
     volumes:
       - chdata:/var/lib/clickhouse
       - ./infra/clickhouse/init:/docker-entrypoint-initdb.d:ro
-    ports: ["8123:8123"]
+    ports: ["127.0.0.1:8123:8123"]
     ulimits:
       nofile: { soft: 262144, hard: 262144 }
     healthcheck:
@@ -116,7 +125,7 @@ services:
     volumes:
       - ./infra/nats/nats.conf:/etc/nats/nats.conf:ro
       - natsdata:/data
-    ports: ["4222:4222", "8222:8222"]
+    ports: ["127.0.0.1:4222:4222", "127.0.0.1:8222:8222"]
     healthcheck:
       test: ["CMD-SHELL", "wget --spider -q http://localhost:8222/healthz || exit 1"]
       interval: 5s
@@ -132,9 +141,10 @@ services:
     volumes:
       - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
       - s3data:/data
-    ports: ["8333:8333", "9333:9333"]
+    ports: ["127.0.0.1:8333:8333", "127.0.0.1:9333:9333"]
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:9333/cluster/status || exit 1"]
+      # 127.0.0.1, not localhost: busybox wget tries ::1 first and SeaweedFS listens on IPv4 only.
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:9333/cluster/status || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -158,6 +168,8 @@ services:
     restart: "no"
 
   keycloak:
+    # Development mode: start-dev, admin/admin and the demo users of realm-cctv.json. Production runs
+    # `start` behind TLS with a realm that has no demo users (docs/operations/deployment.md).
     image: quay.io/keycloak/keycloak:26.0
     restart: unless-stopped
     command: ["start-dev", "--import-realm", "--http-port=8080"]
@@ -172,7 +184,7 @@ services:
       KC_HOSTNAME_STRICT: "false"
     volumes:
       - ./infra/keycloak/realm-cctv.json:/opt/keycloak/data/import/realm-cctv.json:ro
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -181,12 +193,14 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
     image: cctv-vision/backend:local
     restart: unless-stopped
     environment:
       <<: *backend-env
       CCTV_MIGRATE_ON_START: "true"
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes:
       - backend-data:/srv/backend/data
     depends_on:
@@ -205,6 +219,10 @@ services:
     image: cctv-vision/backend:local
     restart: unless-stopped
     command: ["python", "-m", "app.workers.main"]
+    # The image's HEALTHCHECK probes the API's /healthz; the worker serves no HTTP, so it would
+    # always report "unhealthy". Crashes are still handled by the restart policy.
+    healthcheck:
+      disable: true
     environment:
       <<: *backend-env
     volumes:
@@ -216,9 +234,11 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
     image: cctv-vision/frontend:local
     restart: unless-stopped
-    ports: ["3000:80"]
+    ports: ["127.0.0.1:3000:80"]
     depends_on:
       backend-api: { condition: service_healthy }
 
@@ -238,6 +258,8 @@ services:
     build:
       context: .
       dockerfile: edge/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
     image: cctv-vision/edge:local
     restart: unless-stopped
     environment:
@@ -247,7 +269,8 @@ services:
       EDGE_SIM_SEED: "11"
     volumes:
       - edge-kemang-data:/data
-    ports: ["8090:8090"]
+      - ./data:/media:ro   # video files as cameras: file:///media/<name>
+    ports: ["127.0.0.1:8090:8090"]
     depends_on:
       seed-demo: { condition: service_completed_successfully }
 
@@ -263,29 +286,35 @@ services:
       EDGE_SIM_TRAFFIC: "0.8"
     volumes:
       - edge-senopati-data:/data
-    ports: ["8091:8090"]
+      - ./data:/media:ro   # video files as cameras: file:///media/<name>
+    ports: ["127.0.0.1:8091:8090"]
     depends_on:
       edge-kemang: { condition: service_started }
 
-  # ------------------------------------------------------------------ real cameras on this host
+  # ------------------------------------------------------------------ real cameras and phones on this host
   mediamtx:
-    profiles: ["edge"]
+    # Edge containers read rtsp://mediamtx:8554/<path>. Phones on the Wi-Fi publish to
+    # rtsp://<this-computer-LAN-IP>:8554/<path> or rtmp://<this-computer-LAN-IP>:1935/<path>
+    # (allow Docker Desktop through the Windows firewall on private networks).
+    profiles: ["edge", "edge-file", "demo"]
     image: bluenviron/mediamtx:1
     restart: unless-stopped
     volumes:
       - ./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro
       - recordings:/recordings
-    ports: ["8554:8554", "8888:8888", "8889:8889", "9997:9997"]
+    ports: ["8554:8554", "1935:1935", "127.0.0.1:8888:8888", "127.0.0.1:8889:8889", "127.0.0.1:9997:9997"]
 
   camera-file:
-    # Loops ./data/sample.mp4 into rtsp://mediamtx:8554/demo (use it as a camera stream URL).
-    profiles: ["edge"]
+    # Loops ./data/${CAMERA_FILE:-sample.mp4} into rtsp://mediamtx:8554/demo (use that as a camera
+    # stream URL). Opt-in profile so MediaMTX also runs without the file:
+    #   CAMERA_FILE=vtest.avi docker compose --profile edge-file up -d
+    profiles: ["edge-file"]
     image: linuxserver/ffmpeg:7.0.2
     restart: unless-stopped
     volumes:
       - ./data:/media:ro
     command: >
-      -re -stream_loop -1 -i /media/sample.mp4 -an -c:v libx264 -preset veryfast -tune zerolatency
+      -re -stream_loop -1 -i /media/${CAMERA_FILE:-sample.mp4} -an -c:v libx264 -preset veryfast -tune zerolatency
       -f rtsp -rtsp_transport tcp rtsp://mediamtx:8554/demo
     depends_on: [mediamtx]
 
@@ -299,7 +328,7 @@ services:
       --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
     volumes:
       - mlflow:/mlflow
-    ports: ["5000:5000"]
+    ports: ["127.0.0.1:5000:5000"]
 
 volumes:
   pgdata:

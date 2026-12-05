@@ -18,7 +18,7 @@ here invents endpoints.
 3. **Time of day**: `LocalTime` is `"HH:MM"`, but `RuleSpec.schedule.windows[].start/end` come from a
    Pydantic `time` and may serialize as `"HH:MM:SS"`. The UI accepts both and always sends `"HH:MM"`.
 4. **WebSocket close codes** are not specified. `/ws`: close codes `4401`, `4403` and `1008` mean
-   "token rejected" — the client renews the access token (OIDC silent renew) before reconnecting.
+   "token rejected": the client renews the access token (OIDC silent renew) before reconnecting.
    `/live/{camera_id}`: `4401`/`1008` renew the token and reconnect (the tile gives up after 3
    consecutive auth failures), `4403` shows "no permission" and `4404` "camera not found" without
    retrying. Any other close reconnects with exponential backoff (1 s → 30 s, jitter). The realtime

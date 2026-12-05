@@ -3,6 +3,7 @@
  * `messages` sent to `POST /chat` (at most 20, docs/api.md §10).
  */
 import type { ChatMessage, ChatToolCall } from '@/api/types';
+import { readJson, STORAGE_KEYS, writeJson, writeStorage } from '@/lib/storage';
 
 /** The API accepts at most 20 messages per request. */
 export const MAX_HISTORY_MESSAGES = 20;
@@ -70,4 +71,60 @@ export function failedLastQuestion(entries: readonly ChatEntry[]): ChatUserEntry
 export function isAwaitingAnswer(entries: readonly ChatEntry[]): boolean {
   const last = entries[entries.length - 1];
   return Boolean(last && last.role === 'user' && last.status === 'sending');
+}
+
+/** One rendered block of an answer: a paragraph, or consecutive "• " / "- " lines as a list. */
+export type AnswerBlock = { kind: 'p'; text: string } | { kind: 'ul'; items: string[] };
+
+const BULLET = /^\s*(?:[•\-*]|\d+[.)])\s+/;
+
+/** Splits an answer into paragraphs (blank lines) and bullet lists, keeping single line breaks. */
+export function parseAnswer(text: string): AnswerBlock[] {
+  const blocks: AnswerBlock[] = [];
+  let paragraph: string[] = [];
+  let list: string[] = [];
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push({ kind: 'p', text: paragraph.join('\n') });
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (list.length) blocks.push({ kind: 'ul', items: list });
+    list = [];
+  };
+  for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trimEnd();
+    if (!line.trim()) {
+      flushParagraph();
+      flushList();
+    } else if (BULLET.test(line)) {
+      flushParagraph();
+      list.push(line.replace(BULLET, '').trim());
+    } else {
+      flushList();
+      paragraph.push(line.trim());
+    }
+  }
+  flushParagraph();
+  flushList();
+  return blocks;
+}
+
+function storageKey(storeId: string): string {
+  return `${STORAGE_KEYS.chatPrefix}.${storeId}`;
+}
+
+/** Answered turns survive navigation within the tab (pending and failed questions do not). */
+export function saveConversation(storeId: string, entries: readonly ChatEntry[]): void {
+  const keep = entries.filter((e) => e.role === 'assistant' || e.status === 'sent').map((e) => (e.role === 'user' ? { ...e, error: undefined } : e));
+  if (keep.length) writeJson(storageKey(storeId), keep, 'session');
+  else writeStorage(storageKey(storeId), null, 'session');
+}
+
+export function loadConversation(storeId: string): ChatEntry[] {
+  const data = readJson<unknown>(storageKey(storeId), [], 'session');
+  if (!Array.isArray(data)) return [];
+  return data.filter(
+    (e): e is ChatEntry =>
+      !!e && typeof e === 'object' && typeof (e as ChatEntry).id === 'string' && typeof (e as ChatEntry).content === 'string' && ((e as ChatEntry).role === 'user' || (e as ChatEntry).role === 'assistant'),
+  );
 }

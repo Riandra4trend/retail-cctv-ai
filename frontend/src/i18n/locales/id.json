@@ -39,7 +39,7 @@
     "done": "Selesai",
     "copy": "Salin",
     "copied": "Tersalin",
-    "copyFailed": "Tidak dapat menyalin — pilih teks lalu salin secara manual.",
+    "copyFailed": "Tidak dapat menyalin. Pilih teks lalu salin secara manual.",
     "download": "Unduh",
     "export": "Ekspor",
     "refresh": "Muat ulang",
@@ -142,7 +142,7 @@
     "logout": "Keluar",
     "realtimeConnected": "Pembaruan langsung aktif",
     "realtimeConnecting": "Menghubungkan pembaruan langsung…",
-    "realtimeOffline": "Pembaruan langsung terhenti — mencoba lagi",
+    "realtimeOffline": "Pembaruan langsung terhenti, mencoba lagi",
     "realtimeShortOn": "Langsung",
     "realtimeShortConnecting": "Menghubungkan",
     "realtimeShortOff": "Terputus"
@@ -177,7 +177,7 @@
     "sessionExpired": "Sesi Anda telah berakhir. Silakan masuk lagi.",
     "devTitle": "Masuk mode pengembangan",
     "devSubtitle": "Server berjalan dalam mode pengembangan. Pilih pengguna demo atau masukkan alamat e-mail.",
-    "devNotice": "Hanya untuk mode pengembangan — tidak pernah aktif di produksi.",
+    "devNotice": "Hanya untuk mode pengembangan. Tidak pernah aktif di produksi.",
     "emailLabel": "E-mail",
     "emailPlaceholder": "nama@perusahaan.com",
     "signIn": "Masuk",
@@ -208,6 +208,11 @@
     "pageCrashed": "Halaman ini mengalami galat",
     "pageCrashedBody": "Terjadi kesalahan tak terduga saat menampilkan halaman ini.",
     "reload": "Muat ulang halaman",
+    "unexpectedDetail": "Terjadi kesalahan tak terduga. Coba lagi, atau muat ulang halaman jika terus terjadi.",
+    "offlineTitle": "Anda sedang offline",
+    "offlineDetail": "Periksa koneksi internet Anda. Aplikasi akan mencoba lagi begitu Anda kembali online.",
+    "unavailableTitle": "Layanan sedang tidak tersedia",
+    "reference": "Referensi: {{id}}",
     "codes": {
       "network_error": "Masalah koneksi",
       "unauthenticated": "Anda telah keluar",
@@ -221,13 +226,27 @@
       "duplicate": "Sudah ada",
       "payload_too_large": "Berkas terlalu besar",
       "validation_error": "Periksa kembali nilai yang ditandai",
-      "rate_limited": "Terlalu banyak permintaan — tunggu sebentar",
+      "rate_limited": "Terlalu banyak permintaan, tunggu sebentar",
+      "edge_error": "Perangkat edge toko melaporkan galat",
       "edge_unavailable": "Perangkat edge toko sedang offline",
       "edge_timeout": "Perangkat edge toko tidak merespons tepat waktu",
       "llm_unavailable": "Asisten AI sedang tidak tersedia",
       "invalid_geometry": "Bentuk tidak valid",
       "invalid_calibration": "Kalibrasi tidak valid",
-      "bad_request": "Permintaan tidak valid"
+      "bad_request": "Permintaan tidak valid",
+      "internal_error": "Server mengalami masalah",
+      "service_unavailable": "Layanan sedang tidak tersedia",
+      "invalid_response": "Respons server tidak terduga",
+      "range_not_satisfiable": "Bagian berkas tersebut tidak tersedia"
+    },
+    "details": {
+      "edge_error": "Perangkat edge toko tidak dapat menyelesaikan permintaan. Pastikan perangkat online, lalu coba lagi.",
+      "edge_unavailable": "Perangkat edge toko sedang offline atau tidak dapat dihubungi. Periksa daya dan koneksi jaringannya, lalu coba lagi.",
+      "edge_timeout": "Perangkat edge toko tidak menjawab tepat waktu. Coba lagi sebentar lagi.",
+      "llm_unavailable": "Asisten AI sedang tidak tersedia. Coba lagi nanti.",
+      "service_unavailable": "Server sedang tidak dapat dihubungi, misalnya saat pemeliharaan atau mulai ulang. Coba lagi sebentar lagi.",
+      "invalid_response": "Server mengirim respons yang tidak dapat dibaca aplikasi. Coba lagi, dan hubungi dukungan jika terus terjadi.",
+      "internal_error": "Server tidak dapat menyelesaikan permintaan. Coba lagi, dan hubungi dukungan jika terus terjadi."
     }
   },
   "dateRange": {
@@ -416,7 +435,7 @@
     "announce": {
       "pointAdded": "Titik {{count}} ditambahkan",
       "polygonDone": "Poligon dengan {{count}} titik selesai",
-      "lineStart": "Titik A ditempatkan — sekarang tempatkan titik B",
+      "lineStart": "Titik A ditempatkan. Sekarang tempatkan titik B",
       "lineDone": "Garis selesai",
       "cancelled": "Menggambar dibatalkan",
       "vertexRemoved": "Titik dihapus",
@@ -428,7 +447,7 @@
       "polygon": "Gambar poligon",
       "line": "Gambar garis"
     },
-    "noSnapshot": "Snapshot tidak tersedia — bentuk tetap bisa diedit pada bingkai kosong."
+    "noSnapshot": "Snapshot tidak tersedia. Bentuk tetap bisa diedit pada bingkai kosong."
   },
   "geometry": {
     "too_few_points": "Poligon memerlukan minimal 3 titik.",
@@ -517,7 +536,7 @@
       "title": "Templat",
       "subtitle": "Pakai ulang tata letak zona di toko dengan denah yang sama.",
       "nameLabel": "Nama templat",
-      "namePlaceholder": "mis. Kafe standar — kamera bar",
+      "namePlaceholder": "mis. Kafe standar, kamera bar",
       "saveHint_one": "Menyimpan {{count}} zona tersimpan dari kamera ini.",
       "saveHint_other": "Menyimpan {{count}} zona tersimpan dari kamera ini.",
       "save": "Simpan sebagai templat",
@@ -559,7 +578,7 @@
     }
   },
   "shifts": {
-    "description": "Shift mingguan per zona kerja dan peran, mis. \"Bar — barista — 07:00–15:00\". Aturan shift dan cakupan staf mengikuti jadwal ini.",
+    "description": "Shift mingguan per zona kerja dan peran, mis. \"Bar · barista · 07:00–15:00\". Aturan shift dan cakupan staf mengikuti jadwal ini.",
     "add": "Tambah shift",
     "noStore": "Pilih toko untuk melihat shiftnya.",
     "everyDay": "Setiap hari",
@@ -589,7 +608,7 @@
       "editTitle": "Ubah shift",
       "description": "Karyawan dengan peran ini diharapkan berada di zona terpilih selama shift (tidak termasuk istirahat).",
       "create": "Buat shift",
-      "namePlaceholder": "mis. Bar — pagi",
+      "namePlaceholder": "mis. Bar pagi",
       "role": "Peran",
       "roleHint": "Belum ada peran staf yang diatur; ketik nama peran (huruf, angka, spasi, - atau _).",
       "zones": "Zona kerja",
@@ -710,7 +729,10 @@
       "optionsError": "Pilihan tidak dapat dimuat.",
       "unknownCamera": "Kamera tidak dikenal",
       "unknownZone": "Zona tidak dikenal",
-      "storeTimezones": "Tanggal memakai zona waktu masing-masing toko."
+      "storeTimezones": "Tanggal memakai zona waktu masing-masing toko.",
+      "toggle": "Filter",
+      "toggleCount_one": "Filter ({{count}})",
+      "toggleCount_other": "Filter ({{count}})"
     },
     "stats": {
       "title": "Statistik peninjauan",
@@ -748,7 +770,7 @@
       "technical": "Atribut teknis",
       "unitPeoplePerM2": "orang/m²",
       "export": "Ekspor",
-      "exportReady": "Ekspor siap — unduhan sudah dimulai"
+      "exportReady": "Ekspor siap: unduhan sudah dimulai"
     },
     "media": {
       "title": "Media",
@@ -900,7 +922,7 @@
       "reconnectingShort": "Menyambung ulang",
       "forbidden": "Tidak ada akses ke kamera ini",
       "notFound": "Kamera tidak ditemukan",
-      "signedOut": "Sesi berakhir — masuk lagi",
+      "signedOut": "Sesi berakhir. Masuk lagi",
       "disabled": "Kamera nonaktif"
     }
   },
@@ -921,7 +943,7 @@
     },
     "empty": {
       "title": "Belum ada kamera",
-      "body": "Tambahkan kamera dengan URL RTSP atau temukan lewat pencarian ONVIF di jaringan toko."
+      "body": "Hubungkan CCTV atau kamera IP, channel NVR/DVR Anda, atau HP yang dipakai sebagai kamera."
     },
     "columns": {
       "name": "Nama",
@@ -953,7 +975,7 @@
       "nameRequired": "Masukkan nama.",
       "nameTooLong": "Gunakan maksimal {{max}} karakter.",
       "streamUrl": "URL siaran",
-      "streamUrlHint": "rtsp://user:password@192.168.1.20:554/stream1 — kredensial disimpan terenkripsi dan tidak ditampilkan lagi.",
+      "streamUrlHint": "rtsp://user:password@192.168.1.20:554/stream1 (kredensial disimpan terenkripsi dan tidak ditampilkan lagi)",
       "urlIssue": {
         "required": "Masukkan URL siaran.",
         "scheme": "URL harus diawali salah satu dari: {{schemes}}",
@@ -977,10 +999,7 @@
     },
     "add": {
       "title": "Tambah kamera",
-      "description": "Hubungkan kamera dengan URL siarannya atau temukan di jaringan toko melalui perangkat edge.",
-      "methodLabel": "Cara menambahkan",
-      "methodManual": "URL siaran",
-      "methodOnvif": "Pencarian ONVIF",
+      "description": "Hubungkan CCTV atau kamera IP, channel NVR/DVR, HP, atau file video. Siarannya dibaca oleh perangkat edge toko.",
       "submit": "Tambah kamera",
       "success": "Kamera \"{{name}}\" ditambahkan",
       "openCamera": "Buka kamera",
@@ -1067,7 +1086,7 @@
       "description": "Area bermasker (mis. pintu toilet, layar POS) dihitamkan di perangkat edge sebelum dianalisis atau direkam.",
       "count_one": "{{count}} dari {{max}} masker",
       "count_other": "{{count}} dari {{max}} masker",
-      "auditTitle": "Tampilan tanpa masker — dicatat dalam log audit",
+      "auditTitle": "Tampilan tanpa masker (dicatat dalam log audit)",
       "auditBody": "Agar masker tepat, editor ini menampilkan tampilan kamera asli. Membukanya dicatat dalam log audit.",
       "tools": "Alat masker",
       "draw": "Gambar masker",
@@ -1099,7 +1118,7 @@
         "needMore_one": "Tambahkan {{count}} pasangan titik lagi (minimal 4).",
         "needMore_other": "Tambahkan {{count}} pasangan titik lagi (minimal 4).",
         "readyAddFifth": "Siap dipratinjau. Tambahkan titik ke-5 untuk memeriksa akurasi.",
-        "ready": "Siap — pratinjau untuk memeriksa akurasi, lalu simpan.",
+        "ready": "Siap. Pratinjau untuk memeriksa akurasi, lalu simpan.",
         "full": "Jumlah titik maksimum tercapai."
       },
       "cameraImage": "Gambar kamera",
@@ -1112,7 +1131,7 @@
       "floorStageLabel": "Titik kalibrasi pada denah",
       "planScale": "Klik dikonversi ke meter berdasarkan ukuran lantai dan ukuran piksel denah.",
       "noPlan": "Belum ada denah: grid menunjukkan langkah {{step}} m; masukkan meter yang tepat di tabel.",
-      "gridLocal": "Garis hijau: grid lantai 1 m dari estimasi lokal — pratinjau untuk hasil yang tepat.",
+      "gridLocal": "Garis hijau: grid lantai 1 m dari estimasi lokal. Pratinjau untuk hasil yang tepat.",
       "gridServer": "Garis hijau: grid lantai 1 m dari pratinjau. Garis seharusnya mengikuti lantai sebenarnya.",
       "gridNone": "Tempatkan minimal 4 pasangan titik untuk melihat grid lantai yang diproyeksikan.",
       "pairs": "Pasangan titik",
@@ -1130,9 +1149,9 @@
       "rmse": "RMSE",
       "pairsUsed": "Pasangan titik",
       "warnings": "Peringatan",
-      "noWarnings": "Tidak ada peringatan — kalibrasi terlihat baik.",
+      "noWarnings": "Tidak ada peringatan. Kalibrasi terlihat baik.",
       "previewHint": "Pratinjau menghitung pemetaan di server dan menampilkan galat per titik.",
-      "previewStale": "Titik berubah sejak pratinjau terakhir — pratinjau lagi.",
+      "previewStale": "Titik berubah sejak pratinjau terakhir. Pratinjau lagi.",
       "preview": "Pratinjau",
       "save": "Simpan kalibrasi",
       "saved": "Kalibrasi disimpan (RMSE {{rmse}} m)",
@@ -1167,6 +1186,138 @@
       "resetNotApplied": "Perangkat edge tidak dapat memperbarui acuan; coba lagi nanti."
     }
   },
+  "cameraSources": {
+    "pickTitle": "Apa yang ingin Anda hubungkan?",
+    "pickHint": "Pilih sumbernya. Siaran bisa diuji dulu sebelum kamera ditambahkan.",
+    "sourceLabel": "Sumber",
+    "change": "Ganti",
+    "url": "URL siaran yang akan dipakai",
+    "edgeUrl": "URL siaran kamera (dibaca perangkat edge)",
+    "types": {
+      "cctv": {
+        "title": "CCTV / kamera IP",
+        "desc": "Hikvision, Dahua, Reolink, Tapo, dan lainnya, atau satu channel di perekam NVR/DVR"
+      },
+      "phone": {
+        "title": "Kamera HP",
+        "desc": "HP Android atau iPhone yang tersambung ke Wi-Fi toko"
+      },
+      "file": {
+        "title": "File video",
+        "desc": "Putar ulang rekaman di perangkat edge, untuk uji coba"
+      },
+      "custom": {
+        "title": "URL kustom",
+        "desc": "URL siaran RTSP, RTMP, atau HTTP apa pun"
+      }
+    },
+    "cctv": {
+      "brand": "Merek",
+      "brandHint": "Perekam (NVR/DVR) memakai preset merek yang sama; pilih channel kameranya di bawah.",
+      "onvif": "Merek lain: cari di jaringan (ONVIF)",
+      "custom": "Merek lain: masukkan URL siaran",
+      "host": "Alamat IP",
+      "hostHint": "Alamat kamera, atau NVR/DVR, mis. 192.168.1.64",
+      "port": "Port RTSP",
+      "username": "Nama pengguna",
+      "usernameHint": "Biasanya {{user}}",
+      "password": "Kata sandi",
+      "passwordHint": "Disimpan terenkripsi dan tidak ditampilkan lagi.",
+      "channel": "Channel",
+      "channelHint": "NVR/DVR: nomor channel kamera di perekam (D1 = 1). Kamera tunggal: 1.",
+      "stream": "Siaran",
+      "streamSub": "Sub-stream (disarankan)",
+      "streamMain": "Main stream",
+      "streamHint": "Sub-stream jauh lebih ringan untuk CPU perangkat edge dan sudah cukup untuk analisis. Pakai main stream hanya jika lebar sub-stream kurang dari 640 px.",
+      "notes": {
+        "hikvision": "Gunakan akun admin yang dibuat saat kamera atau perekam diaktifkan. RTSP sudah aktif secara bawaan (port 554).",
+        "dahua": "Kamera IMOU: pengguna admin dengan kata sandi perangkat (model lama: kode keamanan/safety code di label kamera).",
+        "uniview": "Gunakan login kamera atau perekam (biasanya admin). RTSP sudah aktif secara bawaan (port 554).",
+        "reolink": "Aktifkan RTSP dulu di aplikasi atau halaman web Reolink (Jaringan → Lanjutan → Pengaturan port). Jika main stream model 4K gagal, pakai sub-stream.",
+        "tapo": "Tapo: buat akun kamera dulu (aplikasi Tapo → kamera → Pengaturan → Pengaturan Lanjutan → Akun Kamera) lalu pakai di sini. VIGI: gunakan login admin kamera.",
+        "ezviz": "Pengguna admin; kata sandinya kode verifikasi 6 huruf di label kamera. Pada firmware baru, aktifkan RTSP dulu di pengaturan perangkat pada aplikasi EZVIZ."
+      }
+    },
+    "phone": {
+      "methodLabel": "Bagaimana HP mengirim video?",
+      "methods": {
+        "ipwebcam": {
+          "title": "Aplikasi IP Webcam",
+          "desc": "Android · HP menyiarkan video di Wi-Fi (paling mudah)"
+        },
+        "droidcam": {
+          "title": "Aplikasi DroidCam",
+          "desc": "Android atau iPhone · hanya satu penonton sekaligus"
+        },
+        "push": {
+          "title": "Kirim ke media server",
+          "desc": "Android atau iPhone · Larix Broadcaster atau aplikasi RTSP/RTMP lain (paling stabil)"
+        }
+      },
+      "stepsTitle": "Langkah-langkah",
+      "ipwebcam": {
+        "step1": "Pasang \"IP Webcam\" (oleh Pavel Khlebovich) dari Google Play.",
+        "step2": "Sambungkan HP ke Wi-Fi yang sama dengan perangkat edge (di demo: komputer ini).",
+        "step3": "Buka aplikasinya, gulir ke paling bawah, lalu ketuk \"Start server\".",
+        "step4": "Isi alamat yang tampil di layar HP (mis. http://192.168.1.23:8080) di bawah: IP dan port-nya."
+      },
+      "droidcam": {
+        "step1": "Pasang \"DroidCam\" (oleh Dev47Apps) di HP.",
+        "step2": "Sambungkan HP ke Wi-Fi yang sama dengan perangkat edge (di demo: komputer ini).",
+        "step3": "Buka aplikasinya; akan tampil \"WiFi IP\" dan \"DroidCam Port\".",
+        "step4": "Isi keduanya di bawah. DroidCam hanya melayani satu penonton, jadi tutup klien DroidCam di PC dan tab browser lain."
+      },
+      "push": {
+        "step1": "Pasang \"Larix Broadcaster\" (Android atau iPhone), atau aplikasi lain yang bisa siaran lewat RTSP atau RTMP.",
+        "step2": "Sambungkan HP ke Wi-Fi yang sama dengan komputer yang menjalankan media server (MediaMTX).",
+        "step3": "Di Larix: Settings → Connections → New connection, isi URL publish RTSP di bawah lalu simpan. Video: H.264, 1280×720.",
+        "step4": "Ketuk tombol merah untuk mulai siaran, lalu uji siarannya di sini."
+      },
+      "phoneIp": "Alamat IP HP",
+      "phoneIpHint": "Tampil di aplikasi, mis. 192.168.1.23",
+      "port": "Port",
+      "portHint": "Bawaan aplikasi: {{port}}.",
+      "loginHint": "Jika Anda memasang login di IP Webcam (disarankan bila Wi-Fi juga dipakai pelanggan), isi di sini.",
+      "path": "Nama siaran",
+      "pathHint": "Dari nama kamera; satu per HP. Huruf, angka, - dan _.",
+      "publishHost": "Alamat media server",
+      "publishHostHint": "IP Wi-Fi komputer atau perangkat edge yang menjalankan MediaMTX (Windows: ipconfig → IPv4 Address).",
+      "loopbackTitle": "HP tidak bisa menjangkau \"localhost\"",
+      "loopbackBody": "Halaman ini dibuka di komputer ini sendiri. Masukkan alamat IP Wi-Fi komputer ini (Windows: jalankan ipconfig dan pakai IPv4 Address, mis. 192.168.1.10).",
+      "publishRtsp": "URL publish untuk aplikasi di HP (RTSP)",
+      "publishRtmp": "Atau RTMP",
+      "rtmpSplit": "Untuk aplikasi yang meminta server dan stream key: server {{server}}, stream key {{key}}.",
+      "advanced": "Lanjutan: alamat media server untuk perangkat edge",
+      "edgeHost": "Alamat media server menurut perangkat edge",
+      "edgeHostHint": "\"{{host}}\" di demo Docker; 127.0.0.1 di perangkat edge yang menjalankan MediaMTX sendiri.",
+      "testHint": "Mulai siaran di HP dulu, lalu uji.",
+      "tipsTitle": "Tips memakai HP sebagai CCTV",
+      "tip1": "Pasang HP ke charger dan biarkan layar menyala; matikan penghemat baterai untuk aplikasinya.",
+      "tip2": "Gunakan posisi landscape dan kunci rotasi layar.",
+      "tip3": "Pasang di tempat tinggi (2,5–3 m), mengarah ke bawah ke kasir atau area yang dipantau, seperti CCTV.",
+      "tip4": "Letakkan dekat router Wi-Fi; Wi-Fi 5 GHz memberi siaran yang lebih stabil."
+    },
+    "file": {
+      "name": "Nama file",
+      "nameHint": "Video di folder data proyek, yang terlihat oleh perangkat edge sebagai {{dir}} (mis. sample.mp4), atau path lengkap di perangkat edge.",
+      "formats": "MP4 (H.264) paling cocok. Video diputar berulang terus."
+    },
+    "custom": {
+      "examples": "Contoh: rtsp://user:password@192.168.1.64:554/stream1 · http://192.168.1.23:8080/video · rtmp://… · file:///media/sample.mp4"
+    },
+    "errors": {
+      "pickSource": "Pilih apa yang ingin dihubungkan.",
+      "incomplete": "Lengkapi kolom di atas.",
+      "hostRequired": "Masukkan alamat IP.",
+      "hostInvalid": "Masukkan alamat IP atau nama host saja, mis. 192.168.1.64 (tanpa rtsp://, port, atau path).",
+      "port": "Masukkan port dari {{min}} sampai {{max}}.",
+      "channel": "Masukkan channel dari {{min}} sampai {{max}}.",
+      "pathRequired": "Masukkan nama siaran.",
+      "pathInvalid": "Gunakan huruf, angka, - dan _ saja (maksimal {{max}} karakter), diawali huruf atau angka.",
+      "fileRequired": "Masukkan nama file.",
+      "fileInvalid": "Masukkan nama file seperti sample.mp4 (bukan folder, tanpa ..)."
+    }
+  },
   "rules": {
     "page": {
       "title": "Aturan",
@@ -1192,7 +1343,7 @@
     },
     "list": {
       "emptyTitle": "Belum ada aturan untuk {{store}}",
-      "emptyDescription": "Mulai dari templat — aturan pemula mencakup penggunaan ponsel, staf di luar zona, dan kepadatan.",
+      "emptyDescription": "Mulai dari templat: aturan pemula mencakup penggunaan ponsel, staf di luar zona, dan kepadatan.",
       "browseTemplates": "Lihat templat",
       "search": "Cari aturan",
       "severity": "Tingkat keparahan",
@@ -1243,7 +1394,7 @@
       "subtitle": "Tulis aturan dengan kata-kata Anda; Gemini menyusun drafnya untuk Anda tinjau. Tidak ada yang tersimpan otomatis.",
       "label": "Aturan dalam bahasa sehari-hari",
       "placeholder": "mis. Beri tahu saya jika antrean kasir lebih dari 5 orang selama 3 menit",
-      "hint": "Hanya kalimat Anda dan format aturan yang dikirim — tidak pernah video atau gambar.",
+      "hint": "Hanya kalimat Anda dan format aturan yang dikirim, tidak pernah video atau gambar.",
       "examples": "Contoh",
       "example1": "Kirim peringatan jika antrean kasir lebih dari 5 orang selama 3 menit",
       "example2": "Beri tahu saya kalau barista main HP lebih dari 2 menit saat shift",
@@ -1252,7 +1403,7 @@
       "generate": "Buat draf aturan",
       "generating": "Menyusun…",
       "tooShort": "Tulis minimal {{min}} karakter.",
-      "loaded": "Draf dimuat ke penyusun aturan — tinjau, lalu simpan.",
+      "loaded": "Draf dimuat ke penyusun aturan. Tinjau, lalu simpan.",
       "reviewNote": "Periksa setiap isian sebelum menyimpan; draf mungkin perlu disesuaikan.",
       "fallbackNote": "Gemini tidak dipakai; pengurai berbasis pola yang lebih sederhana menyusun aturan ini.",
       "warningsTitle": "Catatan",
@@ -1269,7 +1420,7 @@
       "newTitle": "Aturan baru",
       "editTitle": "Ubah aturan",
       "forStore": "Berlaku untuk {{store}}",
-      "versionInfo": "Versi {{version}} — menyimpan membuat versi berikutnya.",
+      "versionInfo": "Versi {{version}}. Menyimpan membuat versi berikutnya.",
       "readOnly": "Anda dapat melihat aturan ini tetapi tidak dapat mengubahnya.",
       "sections": {
         "basics": "Dasar",
@@ -1350,7 +1501,7 @@
       "deleteTitle": "Hapus aturan \"{{name}}\"?",
       "deleteBody": "Aturan berhenti membuat peringatan. Kejadian sebelumnya tetap disimpan.",
       "deleted": "Aturan \"{{name}}\" dihapus",
-      "draftLoaded": "Draf dimuat — tinjau lalu simpan"
+      "draftLoaded": "Draf dimuat. Tinjau lalu simpan"
     },
     "actions": {
       "inAppNote": "Peringatan dalam aplikasi tidak memiliki penerima.",
@@ -1437,7 +1588,7 @@
     "noStore": "Pilih toko yang ingin ditanyakan.",
     "conversation": "Percakapan",
     "emptyTitle": "Tanyakan apa saja tentang toko ini",
-    "emptyBody": "Coba salah satu saran, atau ketik pertanyaan Anda sendiri.",
+    "emptyBody": "Pilih pertanyaan untuk mulai, atau ketik sendiri. Jawaban dihitung dari metrik toko yang diagregasi.",
     "notSent": "Belum terjawab",
     "toolCalls_one": "{{count}} pencarian data",
     "toolCalls_other": "{{count}} pencarian data",
@@ -1450,15 +1601,30 @@
     "retry": "Tanyakan lagi",
     "inputLabel": "Pertanyaan Anda",
     "placeholder": "mis. Jam berapa paling ramai kemarin?",
-    "composerHint": "Enter untuk mengirim, Shift+Enter untuk baris baru · {{count}}/{{max}}",
     "send": "Kirim",
     "suggestionsTitle": "Saran",
-    "extraSuggestion": "Berapa pelanggan yang datang hari ini dibanding minggu lalu?",
     "aboutTitle": "Tentang jawaban",
-    "aboutPrivacy": "Gemini hanya menerima metrik agregat melalui API metrik — tidak pernah video, gambar, atau wajah.",
+    "aboutPrivacy": "Gemini hanya menerima metrik agregat melalui API metrik, tidak pernah video, gambar, atau wajah.",
     "aboutHistory": "{{max}} pesan terakhir dikirim sebagai konteks pada setiap pertanyaan.",
     "geminiOff": "Gemini dinonaktifkan untuk organisasi Anda; jawaban memakai cadangan yang lebih sederhana.",
-    "newConversation": "Percakapan baru"
+    "newConversation": "Percakapan baru",
+    "starters": {
+      "traffic": "Berapa pengunjung hari ini dibanding kemarin?",
+      "peak": "Jam berapa paling ramai minggu ini?",
+      "queue": "Berapa rata-rata waktu antre kemarin?",
+      "dwell": "Zona mana yang waktu tinggalnya paling lama hari ini?",
+      "events": "Ada kejadian apa saja hari ini?",
+      "staff": "Bagaimana performa staf kemarin?"
+    },
+    "followUpsLabel": "Pertanyaan lanjutan",
+    "followUps": {
+      "yesterday": "Kalau kemarin?",
+      "lastWeek": "Kalau minggu lalu?",
+      "compare": "Bandingkan dengan minggu lalu"
+    },
+    "copyAnswer": "Salin jawaban",
+    "composerHintShort": "Enter untuk mengirim · Shift+Enter untuk baris baru",
+    "aboutFallback": "Tanpa Gemini, pertanyaan umum tetap dijawab dari metrik yang sama dengan aturan bawaan."
   },
   "kpis": {
     "description": "Ukuran keberhasilan pilot dibandingkan target PRD untuk periode terpilih.",
@@ -1520,7 +1686,7 @@
       "stores": "Toko",
       "allStores": "Semua toko"
     },
-    "stale": "Menampilkan hasil sebelumnya — pembaruan terakhir gagal.",
+    "stale": "Menampilkan hasil sebelumnya. Pembaruan terakhir gagal.",
     "updating": "Memperbarui…",
     "empty": {
       "title": "Tidak ada data untuk periode ini",
@@ -1594,11 +1760,17 @@
       "title": "Belum ada ringkasan",
       "filteredTitle": "Tidak ada ringkasan untuk jenis periode ini",
       "body": "Ringkasan muncul di sini setelah pembuatan terjadwal.",
-      "bodyGenerate": "Ringkasan muncul setelah pembuatan terjadwal, atau buat sekarang."
+      "bodyGenerate": "Ringkasan muncul setelah pembuatan terjadwal, atau buat sekarang.",
+      "weeklyTitle": "Belum ada ringkasan mingguan",
+      "dailyTitle": "Belum ada ringkasan harian",
+      "weeklyBody": "Ringkasan mingguan ditulis setiap minggu. Tulis ringkasan minggu lalu sekarang, atau lihat ringkasan harian.",
+      "generateLastWeek": "Tulis ringkasan minggu lalu",
+      "generateYesterday": "Tulis ringkasan kemarin",
+      "seeDaily": "Lihat ringkasan harian"
     },
     "privacy": {
       "title": "Privasi",
-      "body": "Gemini hanya menerima JSON metrik agregat — tidak pernah video, gambar, atau wajah. Jika Gemini tidak tersedia, ringkasan templat dibuat sebagai gantinya.",
+      "body": "Gemini hanya menerima JSON metrik agregat, tidak pernah video, gambar, atau wajah. Jika Gemini tidak tersedia, ringkasan templat dibuat sebagai gantinya.",
       "short": "Hanya metrik agregat yang dikirim ke Gemini."
     },
     "geminiOff": "Gemini dinonaktifkan untuk organisasi Anda; ringkasan memakai templat.",
@@ -1633,10 +1805,46 @@
     "createdAt": "Ditulis",
     "justGenerated": "Baru",
     "writtenInEnglish": "Ditulis dalam bahasa Inggris",
-    "writtenInIndonesian": "Ditulis dalam bahasa Indonesia"
+    "writtenInIndonesian": "Ditulis dalam bahasa Indonesia",
+    "copy": "Salin teks",
+    "list": {
+      "title_one": "{{count}} ringkasan",
+      "title_other": "{{count}} ringkasan",
+      "label": "Daftar ringkasan"
+    },
+    "nav": {
+      "older": "Ringkasan sebelumnya",
+      "newer": "Ringkasan berikutnya",
+      "pick": "Pilih ringkasan"
+    },
+    "kpi": {
+      "entries": "Pengunjung",
+      "vsPrevDay": "vs. hari sebelumnya",
+      "vsPrevWeek": "vs. minggu sebelumnya",
+      "peakHour": "Jam tersibuk",
+      "busiestDay": "Hari tersibuk",
+      "visitors_one": "{{value}} pengunjung",
+      "visitors_other": "{{value}} pengunjung",
+      "visitorsOn_one": "{{value}} pengunjung · {{date}}",
+      "visitorsOn_other": "{{value}} pengunjung · {{date}}",
+      "peakOccupancy": "Okupansi puncak",
+      "ofCapacity": "{{pct}} dari kapasitas",
+      "queueWait": "Rata-rata antre",
+      "staffCoverage": "Cakupan staf",
+      "phoneMinutes": "{{value}} mnt pakai ponsel",
+      "events": "Kejadian",
+      "eventsOpen_one": "{{value}} masih terbuka",
+      "eventsOpen_other": "{{value}} masih terbuka"
+    },
+    "chart": {
+      "title": "Pengunjung per hari",
+      "summary": "Diagram batang jumlah pengunjung masuk setiap hari dalam minggu ini.",
+      "visitors": "Pengunjung",
+      "day": "Hari"
+    }
   },
   "workforce": {
-    "description": "Cakupan zona, aktivitas, dan penggunaan ponsel per shift, zona, atau hari. Laporan bersifat agregat — tidak ada individu yang diidentifikasi.",
+    "description": "Cakupan zona, aktivitas, dan penggunaan ponsel per shift, zona, atau hari. Laporan bersifat agregat: tidak ada individu yang diidentifikasi.",
     "noStore": {
       "title": "Belum ada toko yang dipilih",
       "description": "Pilih toko untuk melihat laporan tenaga kerjanya."
@@ -1732,7 +1940,7 @@
     "description": "Lalu lintas, waktu tinggal, jam sibuk, okupansi, antrean, meja, dan pergerakan untuk periode terpilih.",
     "noStore": "Pilih toko untuk melihat laporan pelanggannya.",
     "updating": "Memperbarui…",
-    "stale": "Menampilkan hasil sebelumnya — pembaruan terakhir gagal.",
+    "stale": "Menampilkan hasil sebelumnya. Pembaruan terakhir gagal.",
     "empty": "Tidak ada data untuk periode ini.",
     "entries": "Kunjungan",
     "totals": {
@@ -1804,7 +2012,7 @@
     "uncalibratedHint": "Untuk kamera tanpa kalibrasi lantai.",
     "role": "Orang",
     "opacity": "Opasitas lapisan",
-    "noFloors": "Belum ada lantai terkalibrasi — gunakan tampilan gambar kamera.",
+    "noFloors": "Belum ada lantai terkalibrasi. Gunakan tampilan gambar kamera.",
     "noCameras": "Tidak ada kamera di toko ini.",
     "noSnapshotPermission": "Gambar kamera memerlukan izin tayangan langsung; heatmap ditampilkan pada latar polos.",
     "planAlt": "Denah lantai",
@@ -1843,9 +2051,9 @@
       "roleInvalid": "\"{{role}}\" tidak valid: gunakan huruf, angka, spasi, - atau _.",
       "roleDuplicate": "\"{{role}}\" sudah ada di daftar.",
       "roleTooMany": "Gunakan maksimal {{max}} peran.",
-      "tzJakarta": "WIB — Asia/Jakarta",
-      "tzMakassar": "WITA — Asia/Makassar",
-      "tzJayapura": "WIT — Asia/Jayapura",
+      "tzJakarta": "WIB (Asia/Jakarta)",
+      "tzMakassar": "WITA (Asia/Makassar)",
+      "tzJayapura": "WIT (Asia/Jayapura)",
       "tzOther": "Zona waktu lain…",
       "tzIana": "Zona waktu IANA",
       "tzIanaHint": "Contoh: Asia/Singapore."
@@ -2015,7 +2223,7 @@
       "geminiTier": "Tingkat Gemini:",
       "paidTier": "Berbayar",
       "freeTier": "Gratis",
-      "geminiPrivacy": "Gemini hanya menerima metrik agregat dan data kejadian — tidak pernah frame, klip, atau wajah, di tingkat mana pun.",
+      "geminiPrivacy": "Gemini hanya menerima metrik agregat dan data kejadian (tidak pernah frame, klip, atau wajah) di tingkat mana pun.",
       "summaryTime": "Waktu ringkasan harian",
       "summaryTimeHint": "Waktu lokal toko.",
       "weeklyDay": "Hari ringkasan mingguan",
@@ -2056,7 +2264,7 @@
       "createTitle": "Kanal baru",
       "editTitle": "Ubah kanal",
       "namePlaceholder": "mis. Grup manajer Kemang",
-      "targetKeep": "Saat ini: {{current}} — kosongkan untuk mempertahankannya.",
+      "targetKeep": "Saat ini: {{current}}. Kosongkan untuk mempertahankannya.",
       "created": "Kanal \"{{name}}\" dibuat",
       "updated": "Kanal \"{{name}}\" disimpan",
       "saveFailed": "Kanal tidak dapat disimpan",
@@ -2108,8 +2316,8 @@
       "exportAll": "Ekspor item terfilter",
       "exportSelected_one": "Ekspor {{count}} item",
       "exportSelected_other": "Ekspor {{count}} item",
-      "exported_one": "{{count}} item diekspor — unduhan dimulai",
-      "exported_other": "{{count}} item diekspor — unduhan dimulai",
+      "exported_one": "{{count}} item diekspor. Unduhan dimulai",
+      "exported_other": "{{count}} item diekspor. Unduhan dimulai",
       "truncated_one": "Hanya {{count}} item pertama yang diekspor.",
       "truncated_other": "Hanya {{count}} item pertama yang diekspor.",
       "nothingToExport": "Tidak ada yang diekspor.",

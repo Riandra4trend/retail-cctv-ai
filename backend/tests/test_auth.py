@@ -30,9 +30,10 @@ async def test_auth_config_and_dev_login(harness: Harness) -> None:
 
 
 async def test_unauthenticated_and_bad_tokens(harness: Harness) -> None:
-    r = await harness.client.get("/api/v1/me")
+    r = await harness.client.get("/api/v1/me", headers={"X-Request-ID": "req-test-1"})
     assert r.status_code == 401
-    assert r.json() == {"error": {"code": "unauthenticated", "message": "authentication required", "details": None}}
+    assert r.json() == {"error": {"code": "unauthenticated", "message": "authentication required", "details": None, "request_id": "req-test-1"}}
+    assert r.headers["x-request-id"] == "req-test-1"
     r = await harness.client.get("/api/v1/me", headers={"Authorization": "Bearer nonsense"})
     assert r.status_code == 401 and r.json()["error"]["code"] == "unauthenticated"
 

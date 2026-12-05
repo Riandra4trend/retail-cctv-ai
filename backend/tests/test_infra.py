@@ -65,6 +65,75 @@ async def test_seed_demo_is_idempotent(env: dict[str, str], tmp_path: Path) -> N
     assert edge_tokens.parse_token("cctv_edge_demokmg0_kemang-dev-only-change-me") == ("demokmg0", "kemang-dev-only-change-me")
 
 
+async def test_seed_demo_keeps_user_camera_and_zone_edits(env: dict[str, str], tmp_path: Path) -> None:
+    """Re-running the seed (every `compose --profile demo up`) must not undo web-app changes; --reset does."""
+    from sqlalchemy import select
+
+    from cctv_contracts.demo import DEMO_SCENE
+
+    from app.config import get_settings
+    from app.context import build_context
+    from app.models import Camera, Store, Zone
+    from app.seed.demo import seed_demo
+
+    phone_url = "rtsp://mediamtx:8554/kasir"
+    masks = [[[0.1, 0.1], [0.3, 0.1], [0.3, 0.3]]]
+    dcam = DEMO_SCENE.cameras[1]
+    ctx = await build_context(get_settings(), bus=FakeBus(connected=False))
+    await ctx.db.create_all(include_analytics=True)
+    await ctx.storage.start()
+    try:
+        first = await seed_demo(ctx, history_days=0, now=FIXED_NOW, out=lambda _m: None)
+        kemang = uuid.UUID(first["stores"]["kemang"])
+
+        async def camera() -> Camera:
+            async with ctx.db.session() as s:
+                return (await s.execute(select(Camera).where(Camera.store_id == kemang, Camera.name == dcam.name))).scalar_one()
+
+        async def zones(cam_id: uuid.UUID) -> list[Zone]:
+            async with ctx.db.session() as s:
+                return list((await s.execute(select(Zone).where(Zone.camera_id == cam_id).order_by(Zone.name))).scalars())
+
+        cam = await camera()
+        zs = await zones(cam.id)
+        assert len(zs) >= 2 and all(z.active for z in zs)
+        deleted, edited = zs[0], zs[1]
+        async with ctx.db.session() as s:
+            row = await s.get(Camera, cam.id)
+            assert row is not None
+            row.stream_url_enc = encrypt(phone_url)
+            row.stream_url_masked = mask_url(phone_url)
+            row.enabled = False
+            row.analysis_fps = 2.0
+            row.privacy_masks = masks
+            row.calibration = None
+            z_del, z_edit = await s.get(Zone, deleted.id), await s.get(Zone, edited.id)
+            assert z_del is not None and z_edit is not None
+            z_del.active = False
+            z_edit.points = [[0.0, 0.0], [0.5, 0.0], [0.5, 0.5]]
+            z_edit.version = 2
+            await s.commit()
+
+        second = await seed_demo(ctx, history_days=0, now=FIXED_NOW, out=lambda _m: None)
+        assert second["stores"] == first["stores"]
+        kept = await camera()
+        assert decrypt(kept.stream_url_enc) == phone_url and kept.stream_url_masked == phone_url
+        assert kept.enabled is False and kept.analysis_fps == 2.0 and kept.privacy_masks == masks and kept.calibration is None
+        after = {z.id: z for z in await zones(cam.id)}
+        assert set(after) == {z.id for z in zs}  # the deleted zone was not re-created
+        assert after[deleted.id].active is False
+        assert after[edited.id].points == [[0.0, 0.0], [0.5, 0.0], [0.5, 0.5]] and after[edited.id].version == 2
+
+        await seed_demo(ctx, history_days=0, reset=True, now=FIXED_NOW, out=lambda _m: None)
+        async with ctx.db.session() as s:
+            store = (await s.execute(select(Store).where(Store.name == "Kopi Senja - Kemang", Store.deleted_at.is_(None)))).scalar_one()
+            fresh = (await s.execute(select(Camera).where(Camera.store_id == store.id, Camera.name == dcam.name))).scalar_one()
+            assert decrypt(fresh.stream_url_enc) == f"sim://{dcam.key}"
+            assert fresh.enabled is True and fresh.analysis_fps == 5.0 and fresh.privacy_masks == [] and fresh.calibration is not None
+    finally:
+        await ctx.db.dispose()
+
+
 async def test_demo_edge_token_authenticates(seeded: Harness) -> None:
     r = await seeded.client.get("/api/v1/edge/config", headers={"Authorization": "Bearer cctv_edge_demokmg0_kemang-dev-only-change-me"})
     assert r.status_code == 200
@@ -264,11 +333,11 @@ def test_percentile() -> None:
 def test_event_titles() -> None:
     base = datetime(2026, 10, 4, 3, 0, tzinfo=UTC)
     kw = {"started_at": base, "triggered_at": base + timedelta(minutes=3), "ended_at": None, "duration_seconds": None, "peak_value": None}
-    assert event_title(ev_type="phone_use", value=True, place="Bar", locale="en", **kw) == "Using phone 3 min — Bar"
-    assert event_title(ev_type="phone_use", value=True, place="Bar", locale="id", **kw) == "Menggunakan ponsel 3 mnt — Bar"
-    assert event_title(ev_type="occupancy_pct", value=86.2, place="Toko", locale="id", **kw) == "Okupansi (% kapasitas) 86% — Toko"
+    assert event_title(ev_type="phone_use", value=True, place="Bar", locale="en", **kw) == "Using phone 3 min · Bar"
+    assert event_title(ev_type="phone_use", value=True, place="Bar", locale="id", **kw) == "Menggunakan ponsel 3 mnt · Bar"
+    assert event_title(ev_type="occupancy_pct", value=86.2, place="Toko", locale="id", **kw) == "Okupansi (% kapasitas) 86% · Toko"
     assert event_title(ev_type="queue_wait_seconds", value=320.0, place=None, locale="en", **kw) == "Estimated queue wait 5 min 20 s"
-    assert event_title(ev_type="custom_thing", value=None, place="X", locale="en", **kw) == "Custom thing 3 min — X"
+    assert event_title(ev_type="custom_thing", value=None, place="X", locale="en", **kw) == "Custom thing 3 min · X"
 
 
 def test_log_scrubbing(caplog: pytest.LogCaptureFixture) -> None:

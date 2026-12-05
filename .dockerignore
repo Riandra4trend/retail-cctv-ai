@@ -1,0 +1,20 @@
+# Images built from the repository root (backend/Dockerfile) never need secrets, footage, models or local
+# environments in their build context. An image with its own <Dockerfile>.dockerignore (edge) ignores this file.
+.git
+**/.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.env
+*.local.env
+**/.dev.vars
+deploy/edge-box/edge.env
+docker-compose.override.yml
+data
+models
+edge/data
+backend/data
+frontend/dist
+frontend/.wrangler

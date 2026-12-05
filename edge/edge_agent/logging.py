@@ -1,55 +1,36 @@
 """Structured JSON logging that never leaks credentials.
 
-* Every record is one JSON object per line (``ts``, ``level``, ``logger``, ``msg`` plus any
-  ``extra=`` fields), which is what the container log shipper expects.
-* Stream URLs routinely contain ``user:password@`` – :func:`mask_url` replaces the credentials
+* ``run`` writes one JSON object per line to stdout, in the schema every service shares
+  (:mod:`cctv_contracts.logs`: ``ts``, ``level``, ``service``, ``version``, ``env``, ``logger``,
+  ``msg`` plus any ``extra=`` fields), which is what the container log collector reads
+* The interactive commands (``simulate``, ``probe``, ``discover``, ``benchmark``) print their
+  result on stdout, so their readable text logs go to stderr and never mix with it
+* Stream URLs routinely contain ``user:password@``: :func:`mask_url` replaces the credentials
   and the :class:`SecretScrubber` filter applies the same masking (plus every registered secret
-  value and ``Bearer`` tokens) to every message and extra field before it is formatted.
+  value, ``Bearer`` tokens and ``key=value`` secrets) to every message and extra field, and masks
+  values under sensitive keys, before a line is formatted
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 import sys
 import threading
-import traceback
-from datetime import UTC, datetime
 from typing import Any
+
+from cctv_contracts.logs import JsonLineFormatter, ScrubFilter, TextLineFormatter, service_fields
+
+from . import __version__
+
+SERVICE = "cctv-edge"
+DEFAULT_ENV = "development"
+QUIET_LOGGERS = ("httpx", "httpcore", "nats", "aiohttp.access", "asyncio")
 
 _URL_CREDENTIALS = re.compile(r"(?P<scheme>[a-zA-Z][a-zA-Z0-9+.\-]*://)(?P<cred>[^/@\s:]+(?::[^/@\s]*)?)@")
 _BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9\-._~+/]+=*")
 _KEY_VALUE_SECRET = re.compile(
     r"(?i)\b(password|passwd|pwd|token|secret|api[_-]?key)(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;&]+)"
-)
-
-_STANDARD_ATTRS = frozenset(
-    {
-        "args",
-        "asctime",
-        "created",
-        "exc_info",
-        "exc_text",
-        "filename",
-        "funcName",
-        "levelname",
-        "levelno",
-        "lineno",
-        "message",
-        "module",
-        "msecs",
-        "msg",
-        "name",
-        "pathname",
-        "process",
-        "processName",
-        "relativeCreated",
-        "stack_info",
-        "thread",
-        "threadName",
-        "taskName",
-    }
 )
 
 
@@ -98,77 +79,32 @@ def scrub(text: str) -> str:
     return SECRETS.scrub(text)
 
 
-def _scrub_value(value: Any) -> Any:
-    if isinstance(value, str):
-        return SECRETS.scrub(value)
-    if isinstance(value, dict):
-        return {k: _scrub_value(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_scrub_value(v) for v in value]
-    return value
-
-
-class SecretScrubber(logging.Filter):
+class SecretScrubber(ScrubFilter):
     """Masks credentials in the message, its arguments and extra fields."""
 
-    def filter(self, record: logging.LogRecord) -> bool:
-        try:
-            message = record.getMessage()
-        except Exception:  # malformed format args: keep the raw template
-            message = str(record.msg)
-        record.msg = SECRETS.scrub(message)
-        record.args = None
-        for key, value in list(record.__dict__.items()):
-            if key not in _STANDARD_ATTRS and not key.startswith("_"):
-                record.__dict__[key] = _scrub_value(value)
-        return True
-
-
-class JsonFormatter(logging.Formatter):
-    def format(self, record: logging.LogRecord) -> str:
-        payload: dict[str, Any] = {
-            "ts": datetime.fromtimestamp(record.created, tz=UTC).isoformat(timespec="milliseconds").replace(
-                "+00:00", "Z"
-            ),
-            "level": record.levelname.lower(),
-            "logger": record.name,
-            "msg": record.getMessage(),
-        }
-        for key, value in record.__dict__.items():
-            if key in _STANDARD_ATTRS or key.startswith("_") or key in payload:
-                continue
-            payload[key] = value
-        if record.exc_info:
-            payload["exc"] = SECRETS.scrub("".join(traceback.format_exception(*record.exc_info)))
-        if record.stack_info:
-            payload["stack"] = SECRETS.scrub(record.stack_info)
-        return json.dumps(payload, default=str, ensure_ascii=False)
-
-
-class _TextFormatter(logging.Formatter):
-    """Human readable variant used by interactive CLI commands (still scrubbed)."""
-
     def __init__(self) -> None:
-        super().__init__("%(asctime)s %(levelname)-7s %(name)s: %(message)s", "%H:%M:%S")
-
-    def format(self, record: logging.LogRecord) -> str:
-        return SECRETS.scrub(super().format(record))
+        super().__init__(scrub)
 
 
-def setup_logging(level: str = "INFO", *, json_output: bool = True, stream: Any = None) -> None:
-    """Configure the root logger once (idempotent)."""
+class JsonFormatter(JsonLineFormatter):
+    def __init__(self, env: str = DEFAULT_ENV) -> None:
+        super().__init__(service_fields(SERVICE, __version__, env), scrub)
+
+
+def setup_logging(level: str = "INFO", *, json_output: bool = True, stream: Any = None, env: str = DEFAULT_ENV) -> None:
+    """Configure the root logger once (idempotent): JSON on stdout, or readable text on stderr."""
     root = logging.getLogger()
     for h in list(root.handlers):
         if getattr(h, "_edge_handler", False):
             root.removeHandler(h)
-    handler = logging.StreamHandler(stream or sys.stderr)
+    handler = logging.StreamHandler(stream or (sys.stdout if json_output else sys.stderr))
     handler._edge_handler = True  # type: ignore[attr-defined]
     handler.addFilter(SecretScrubber())
-    handler.setFormatter(JsonFormatter() if json_output else _TextFormatter())
+    handler.setFormatter(JsonFormatter(env) if json_output else TextLineFormatter(scrub))
     root.addHandler(handler)
     root.setLevel(level.upper())
     # Third-party chatter.
-    for noisy in ("httpx", "httpcore", "nats", "aiohttp.access", "asyncio"):
+    for noisy in QUIET_LOGGERS:
         logging.getLogger(noisy).setLevel(max(logging.WARNING, root.level))
 
 

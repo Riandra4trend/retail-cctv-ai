@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { logger } from '@/lib/logger';
 
 interface Props {
   children: ReactNode;
@@ -22,8 +23,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
-    // Surface the details for developers; users see a friendly message.
-    console.error('Page error', error, info.componentStack);
+    // Details go to the log for developers; users see a friendly message.
+    logger.error('page_crashed', { path: window.location.pathname, error, component_stack: info.componentStack ?? null });
   }
 
   override componentDidUpdate(prev: Props): void {
@@ -46,7 +47,7 @@ function CrashMessage({ error, onRetry }: { error: Error; onRetry: () => void })
       <div className="state__title">{t('errors.pageCrashed')}</div>
       <div className="state__body">
         {t('errors.pageCrashedBody')}
-        <div className="text-xs faint mt-1 mono">{error.message}</div>
+        {import.meta.env.DEV ? <div className="text-xs faint mt-1 mono">{error.message}</div> : null}
       </div>
       <div className="state__actions">
         <Button size="sm" icon="refresh" onClick={onRetry}>

@@ -1,12 +1,15 @@
 # Edge agent (CPU). Build context = repository root:
-#   docker build -f edge/Dockerfile -t cctv-edge .
+#   docker build -f edge/Dockerfile --build-arg APP_VERSION="$(node -p "require('./package.json').version")" -t cctv-edge .
 # docker-compose: build: { context: ., dockerfile: edge/Dockerfile }
+# APP_VERSION (the root package.json version) is reported in heartbeats and on every log line; without it: "dev".
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120 \
+    PIP_RETRIES=10
 
 # ffmpeg: H.264 clip encoding (libx264, +faststart); libgl/glib: OpenCV runtime libraries.
 RUN apt-get update \
@@ -27,7 +30,10 @@ RUN useradd --create-home --uid 10001 edge \
     && chown -R edge:edge /data /models
 USER edge
 
-ENV EDGE_DATA_DIR=/data \
+ARG APP_VERSION=dev
+ENV EDGE_ENV=production \
+    APP_VERSION=${APP_VERSION} \
+    EDGE_DATA_DIR=/data \
     EDGE_MODELS_DIR=/models \
     EDGE_HTTP_PORT=8090
 VOLUME ["/data"]

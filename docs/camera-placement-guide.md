@@ -1,7 +1,8 @@
 # Camera placement and site audit guide
 
 Poor angles and occlusion are a top PRD risk. Use this guide for the week 1–4 camera audit and for every
-new store.
+new store. To connect the cameras (CCTV brands, NVR/DVR channels, phones), see
+[`connecting-cameras.md`](connecting-cameras.md).
 
 ## Requirements per camera
 

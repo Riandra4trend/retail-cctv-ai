@@ -4,3 +4,6 @@ coverage/
 *.tsbuildinfo
 .env
 .env.local
+.wrangler/
+.dev.vars*
+!.dev.vars.example

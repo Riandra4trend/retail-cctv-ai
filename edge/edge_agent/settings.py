@@ -11,7 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
+from cctv_contracts.logs import default_level, normalize_level
+from pydantic import AliasChoices, BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,7 +48,11 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
+        populate_by_name=True,
     )
+
+    # Deployment environment (the container images set production): it picks the default log level.
+    env: Literal["development", "test", "staging", "production"] = "development"
 
     # Identity & cloud
     device_id: str = Field(default="edge-dev", min_length=1, max_length=128)
@@ -86,7 +91,8 @@ class Settings(BaseSettings):
     # Local HTTP (health, metrics, LAN MJPEG)
     http_port: int = Field(default=8090, ge=0, le=65535)
     local_token: SecretStr | None = None  # protects /live/<camera>; MJPEG disabled when unset
-    log_level: str = "INFO"
+    # EDGE_LOG_LEVEL or LOG_LEVEL (stdlib or pino names); unset: info in production, debug elsewhere.
+    log_level: str | None = Field(default=None, validation_alias=AliasChoices("EDGE_LOG_LEVEL", "LOG_LEVEL"))
 
     # Loops
     config_poll_seconds: float = Field(default=30.0, ge=1.0, le=3600.0)
@@ -102,11 +108,8 @@ class Settings(BaseSettings):
 
     @field_validator("log_level")
     @classmethod
-    def _level(cls, v: str) -> str:
-        v = v.strip().upper()
-        if v not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
-            raise ValueError("log level must be DEBUG, INFO, WARNING, ERROR or CRITICAL")
-        return v
+    def _level(cls, v: str | None) -> str | None:
+        return normalize_level(v)
 
     @field_validator("backend_url")
     @classmethod
@@ -121,6 +124,10 @@ class Settings(BaseSettings):
         return self
 
     # ------------------------------------------------------------------ helpers
+
+    @property
+    def logging_level(self) -> str:
+        return self.log_level or default_level(self.env)
 
     def secret(self, name: str) -> str | None:
         value = getattr(self, name)

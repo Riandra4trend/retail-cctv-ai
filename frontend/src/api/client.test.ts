@@ -93,7 +93,9 @@ describe('apiRequest', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(apiRequest('GET', '/me')).rejects.toMatchObject({ status: 0, code: 'network_error' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Bad gateway</html>', { status: 502, statusText: 'Bad Gateway' })));
-    await expect(apiRequest('GET', '/me')).rejects.toMatchObject({ status: 502, code: 'http_502' });
+    await expect(apiRequest('GET', '/me')).rejects.toMatchObject({ status: 502, code: 'service_unavailable' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Not here</html>', { status: 404, statusText: 'Not Found' })));
+    await expect(apiRequest('GET', '/me')).rejects.toMatchObject({ status: 404, code: 'http_404' });
   });
 
   it('returns undefined for 204', async () => {

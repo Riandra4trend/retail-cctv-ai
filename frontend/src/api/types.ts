@@ -1,5 +1,5 @@
 /**
- * Types for the REST & WebSocket API v1 — the binding contract in `docs/api.md`.
+ * Types for the REST & WebSocket API v1: the binding contract in `docs/api.md`.
  * Field names are kept exactly as specified; optional response fields are `T | null`.
  */
 import type {
@@ -62,7 +62,7 @@ export interface Page<T> {
 }
 
 export interface ApiErrorBody {
-  error: { code: string; message: string; details: unknown };
+  error: { code: string; message: string; details: unknown; request_id?: string | null };
 }
 
 /** `details` of a 422 `validation_error`. */

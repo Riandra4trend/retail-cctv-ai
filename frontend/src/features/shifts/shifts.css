@@ -85,6 +85,22 @@
   background: repeating-linear-gradient(135deg, var(--surface) 0 3px, transparent 3px 6px);
   opacity: 0.85;
 }
+/* Phones: the 24 h track scrolls sideways; the day column stays pinned. */
+@media (max-width: 640px) {
+  .shift-timeline__row {
+    grid-template-columns: 40px minmax(520px, 1fr);
+    gap: 4px;
+  }
+  .shift-timeline__day {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+  }
+}
 .shift-timeline__label {
   position: relative;
   font-size: 11px;

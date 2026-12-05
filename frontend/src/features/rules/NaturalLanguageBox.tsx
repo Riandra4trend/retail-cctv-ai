@@ -1,6 +1,6 @@
 /**
  * Natural-language rule creation (CV-FR-86): a sentence becomes a draft `RuleSpec` (Gemini, or the
- * built-in parser as fallback). The draft is never saved here — the user reviews it in the builder
+ * built-in parser as fallback). The draft is never saved here: the user reviews it in the builder
  * and saves it explicitly.
  */
 import { useState, type KeyboardEvent, type ReactNode } from 'react';

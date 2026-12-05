@@ -124,4 +124,4 @@ async def _bootstrap_owner(session: AsyncSession, user: User, settings: Settings
         any_assignment = (await session.execute(select(RoleAssignment.id).where(RoleAssignment.user_id == user.id))).first()
         if any_assignment is None:
             session.add(RoleAssignment(id=uuid.uuid4(), user_id=user.id, role="owner", scope_type="org", scope_id=user.org_id))
-            log.info("bootstrap admin %s granted owner at org scope", user.email)
+            log.info("bootstrap admin granted owner at org scope", extra={"user_id": str(user.id)})

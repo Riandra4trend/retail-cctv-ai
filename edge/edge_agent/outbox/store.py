@@ -311,7 +311,7 @@ class Outbox:
                     try:
                         Path(m["path"]).unlink(missing_ok=True)
                     except OSError:
-                        pass
+                        log.warning("could not delete a dropped media file", exc_info=True, extra={"path": m["path"]})
 
     def _count_dropped(self, n: int) -> None:
         self._dropped += n

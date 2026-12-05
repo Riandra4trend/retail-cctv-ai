@@ -12,6 +12,8 @@ from urllib.parse import unquote, urlsplit
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from cctv_contracts.logs import default_level, normalize_level
+
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -27,8 +29,10 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------ general
     env: Literal["development", "test", "staging", "production"] = "development"
-    log_level: str = "INFO"
-    log_json: bool = False
+    # CCTV_LOG_LEVEL or LOG_LEVEL (stdlib or pino names); unset: info in production, debug elsewhere.
+    log_level: str | None = Field(default=None, validation_alias=AliasChoices("CCTV_LOG_LEVEL", "LOG_LEVEL"))
+    # JSON lines on stdout; unset: on in production, readable text elsewhere.
+    log_json: bool | None = None
     api_prefix: str = "/api/v1"
     # Comma-separated string ("http://a,http://b") or a JSON list.
     cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:5173", "http://localhost:3000"])
@@ -157,6 +161,11 @@ class Settings(BaseSettings):
     demo_edge_token_kemang: SecretStr = SecretStr("cctv_edge_demokmg0_kemang-dev-only-change-me")
     demo_edge_token_senopati: SecretStr = SecretStr("cctv_edge_demosnp0_senopati-dev-only-change-me")
 
+    @field_validator("log_level")
+    @classmethod
+    def _log_level(cls, v: str | None) -> str | None:
+        return normalize_level(v)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, v: object) -> object:
@@ -235,6 +244,14 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def logging_level(self) -> str:
+        return self.log_level or default_level(self.env)
+
+    @property
+    def logging_json(self) -> bool:
+        return self.is_production if self.log_json is None else self.log_json
 
     def derive_key(self, purpose: str) -> bytes:
         """Independent 32-byte keys per purpose, derived from the master secret."""

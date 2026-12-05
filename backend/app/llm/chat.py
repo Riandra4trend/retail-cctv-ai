@@ -3,14 +3,13 @@
 Tools are bound to the requested store after the RBAC check, so the model can never query
 another store. ``get_workforce_summary`` is only offered to users with ``reports.workforce``
 and returns aggregates. At most 5 tool iterations; tool results are truncated. Without Gemini,
-simple intents (busiest hour this week, traffic today) are answered deterministically.
+common questions are answered deterministically (:mod:`app.llm.chat_fallback`).
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import re
 from collections.abc import Awaitable, Callable
 from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
@@ -26,6 +25,7 @@ from app.services import reports
 from app.services.org_settings import org_settings
 
 from . import prompts
+from .chat_fallback import fallback_answer
 from .gateway import LLMUnavailable
 
 if TYPE_CHECKING:
@@ -163,6 +163,11 @@ class StoreTools:
             "breakdown": [{"local_time": to_local(p["ts"], tz).strftime(fmt), "entries": p["entries"]} for p in pts],
         }
 
+    async def traffic_between(self, start: datetime, end: datetime) -> int:
+        """Entries in an arbitrary range (comparisons in the fallback answers)."""
+        data = await an.traffic(self.ctx, [self.store], start, end, "1h")
+        return int(data["totals"][0]["entries"])
+
     async def get_peak_hours(self, period: str = "this_week") -> dict[str, Any]:
         start, end = self._range(period)
         hours = await an.traffic_by_hour(self.ctx, self.store, start, end)
@@ -254,49 +259,6 @@ def _truncate(result: dict[str, Any]) -> str:
     return text[: MAX_TOOL_RESULT_CHARS - 20] + '..."(truncated)"'
 
 
-_BUSIEST = re.compile(r"(paling ramai|tersibuk|paling sibuk|jam (sibuk|ramai|puncak)|busiest|peak hour|rush hour|most crowded)")
-_TODAY_TRAFFIC = re.compile(r"((berapa|jumlah).*(pengunjung|orang|pelanggan|tamu|traffic|trafik).*(hari ini|today))|((how many|number of).*(visitors|customers|people|entries).*today)|(traffic today)|(pengunjung hari ini)")
-
-
-async def fallback_answer(tools: StoreTools, question: str, locale: str) -> dict[str, Any]:
-    q = question.lower()
-    id_ = not locale.startswith("en")
-    if _BUSIEST.search(q):
-        period = "this_week"
-        if re.search(r"(hari ini|today)", q):
-            period = "today"
-        elif re.search(r"(minggu lalu|last week)", q):
-            period = "last_week"
-        result = await tools.get_peak_hours(period)
-        call = {"name": "get_peak_hours", "arguments": {"period": period}, "result_summary": summarize_result(result)}
-        if result["top_hours"]:
-            top = result["top_hours"][0]
-            label = {"this_week": "minggu ini", "today": "hari ini", "last_week": "minggu lalu"}[period] if id_ else period.replace("_", " ")
-            answer = (
-                f"Jam paling ramai {label} adalah {top['hour']} dengan total {top['total_entries']} pengunjung masuk."
-                if id_
-                else f"The busiest hour {label} was {top['hour']} with {top['total_entries']} entries in total."
-            )
-        else:
-            answer = "Belum ada data pengunjung untuk periode ini." if id_ else "There is no visitor data for this period yet."
-        return {"answer": answer, "tool_calls": [call], "source": "fallback", "model": None}
-    if _TODAY_TRAFFIC.search(q):
-        result = await tools.get_traffic("today", "1h")
-        call = {"name": "get_traffic", "arguments": {"period": "today"}, "result_summary": summarize_result(result)}
-        answer = (
-            f"Hari ini sejauh ini ada {result['entries']} pengunjung masuk dan {result['exits']} keluar."
-            if id_
-            else f"So far today there were {result['entries']} entries and {result['exits']} exits."
-        )
-        return {"answer": answer, "tool_calls": [call], "source": "fallback", "model": None}
-    answer = (
-        "Asisten AI sedang tidak tersedia. Silakan lihat dasbor dan laporan untuk angka terbaru, atau coba lagi nanti."
-        if id_
-        else "The AI assistant is currently unavailable. Please check the dashboard and reports for the latest numbers, or try again later."
-    )
-    return {"answer": answer, "tool_calls": [], "source": "fallback", "model": None}
-
-
 async def chat(
     ctx: AppContext,
     session: AsyncSession,
@@ -311,9 +273,11 @@ async def chat(
     tools = StoreTools(ctx, session, store, allow_workforce=allow_workforce, locale=loc, now=now)
     org = await session.get(Organization, store.org_id)
     cfg = org_settings(org.settings if org else {})
-    last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+    user_questions = [m["content"] for m in messages if m["role"] == "user"]
+    last_user = user_questions[-1] if user_questions else ""
+    earlier = user_questions[:-1]
     if not ctx.llm.enabled(cfg.gemini_enabled):
-        return await fallback_answer(tools, last_user, loc)
+        return await fallback_answer(tools, last_user, loc, earlier)
     local = to_local(now, store.timezone)
     system = prompts.CHAT_SYSTEM.format(
         store_name=store.name,
@@ -356,6 +320,6 @@ async def chat(
             return {"answer": final.content.strip(), "tool_calls": calls_out, "source": "gemini", "model": final.model or model}
     except LLMUnavailable as exc:
         log.info("chat falls back: %s", exc)
-    fb = await fallback_answer(tools, last_user, loc)
+    fb = await fallback_answer(tools, last_user, loc, earlier)
     fb["tool_calls"] = calls_out + fb["tool_calls"]
     return fb

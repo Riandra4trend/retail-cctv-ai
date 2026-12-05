@@ -211,7 +211,7 @@ class Forwarder:
             try:
                 Path(f.path).unlink(missing_ok=True)
             except OSError:
-                pass
+                log.warning("could not delete an uploaded media file", exc_info=True, extra={"path": f.path})
 
     def _fail_media(self, item: OutboxItem, error: str) -> None:
         statuses = {f"{f.field}_status": "failed" for f in item.media}

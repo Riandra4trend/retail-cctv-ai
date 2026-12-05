@@ -1,4 +1,4 @@
-# PRD 1 — Store & Workforce Vision (Retail/Café CCTV AI)
+# PRD 1: Store & Workforce Vision (Retail/Café CCTV AI)
 
 Oct 4, 2026 · @Binabola
 
@@ -50,7 +50,7 @@ Conventions: requirement IDs CV-FR-xx; priority P0 = MVP must-have, P1 = next re
 | --- | --- | --- |
 | CV-FR-10 | Draw polygon zones directly on the camera frame, with drag-to-edit vertices | P0 |
 | CV-FR-11 | Zone types: work zone, counter, queue, seating, entrance line, staff-only, restricted | P0 |
-| CV-FR-12 | Assign a work zone to a role and a shift schedule (for example "Bar — barista — 07:00–15:00") | P0 |
+| CV-FR-12 | Assign a work zone to a role and a shift schedule (for example "Bar, barista, 07:00–15:00") | P0 |
 | CV-FR-13 | Directional counting lines for entry and exit | P0 |
 | CV-FR-14 | Zones are versioned, so historical analytics keep the zone geometry that was active at the time | P0 |
 | CV-FR-15 | Copy zone templates to stores with the same layout, then adjust per camera | P1 |
@@ -159,7 +159,7 @@ Open-source models do all perception on the edge box; Gemini only reads aggregat
 | Zones and counting | supervision PolygonZone, LineZone | MIT | Zone membership, line crossings, heatmaps |
 | Employee vs customer | SigLIP 2 crop embedding + small classifier | Apache 2.0 | Trained on each brand's uniform; combined with zone prior |
 | Pose | RF-DETR Keypoint (preview) or MediaPipe | Apache 2.0 | 17-keypoint skeleton per person |
-| Activity | Custom temporal classifier (PyTorch) over 3 s of keypoints + object-proximity features | — | One activity state per second with confidence |
+| Activity | Custom temporal classifier (PyTorch) over 3 s of keypoints + object-proximity features | Project code | One activity state per second with confidence |
 | Cross-camera re-ID | OSNet (torchreid) appearance embeddings | MIT | Same-day only; embeddings deleted nightly |
 | Pre-labeling | SAM 3, Grounding DINO | Check SAM 3 terms; Apache 2.0 | Speeds up labeling for new stores |
 | Labeling tool | CVAT | MIT | Boxes, polygons, keypoints, video |
@@ -225,10 +225,10 @@ Store, Camera, Zone (versioned), Shift, Track, ActivitySegment (track, state, st
 
 ### Rollout
 
-1. Weeks 1–4: camera audit, consent signage, data collection and labeling at 2 pilot stores, detector benchmark.
-2. Weeks 5–10: P0 build — setup, zones, tracking, counting, phone use, outside-zone, rules, dashboard.
-3. Weeks 11–14: pilot with feedback loop; tune thresholds until alert precision ≥85%.
-4. Weeks 15–20: P1 — full activity set, customer behavior, natural-language rules, cross-camera re-ID, multi-store view.
+1. Weeks 1–4: camera audit, consent signage, data collection and labeling at 2 pilot stores, detector benchmark
+2. Weeks 5–10: P0 build (setup, zones, tracking, counting, phone use, outside-zone, rules, dashboard)
+3. Weeks 11–14: pilot with feedback loop; tune thresholds until alert precision ≥85%
+4. Weeks 15–20: P1 (full activity set, customer behavior, natural-language rules, cross-camera re-ID, multi-store view)
 
 ### Risks and mitigations
 
@@ -245,4 +245,4 @@ Store, Camera, Zone (versioned), Shift, Track, ActivitySegment (track, state, st
 - [ ] Which café or retail brand and which 2 stores are the pilot?
 - [ ] Does the client's HR policy allow individual-level employee reports, or aggregate only?
 - [ ] What edge GPU budget per store is acceptable, and what does the camera audit show?
-- [ ] Hosting: Indonesian cloud region or on-premise?
+- [ ] Hosting: Indonesian cloud region or on-premise? The options and what each implies are in `docs/privacy-dpia.md`, section 7

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { NOT_SET } from '@/lib/format';
 import { aspectOf, formatResolution, statusCounts, suggestedDeviceName } from './cameraFormat';
 
 describe('camera format helpers', () => {
   it('formats resolutions', () => {
     expect(formatResolution(1920, 1080)).toBe('1920×1080');
-    expect(formatResolution(null, 1080)).toBe('—');
+    expect(formatResolution(null, 1080)).toBe(NOT_SET);
   });
 
   it('suggests a device name', () => {

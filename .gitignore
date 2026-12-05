@@ -32,6 +32,14 @@ models/*
 !models/README.md
 .env
 *.local.env
+deploy/edge-box/edge.env
+# Machine-specific compose changes (local port remaps, production overrides on the host)
+docker-compose.override.yml
+
+# Cloudflare (wrangler local state and local secrets)
+.wrangler/
+.dev.vars*
+!.dev.vars.example
 
 # Editors / OS
 .vscode/

@@ -62,11 +62,11 @@ async def test_event_list_filters_pagination_and_detail(harness: Harness, world:
     phone = (await harness.client.get("/api/v1/events?type=phone_use&severity=high", headers=owner)).json()["items"]
     assert len(phone) == 2 and all(e["type"] == "phone_use" for e in phone)
     first = phone[0]
-    assert first["title"] == "Using phone 3 min — Bar" and first["zone_name"] == "Bar" and first["camera_name"] == "Bar cam"
+    assert first["title"] == "Using phone 3 min · Bar" and first["zone_name"] == "Bar" and first["camera_name"] == "Bar cam"
     id_title = (await harness.client.get("/api/v1/events?type=phone_use&severity=high", headers={**owner, "Accept-Language": "id"})).json()["items"][0]["title"]
-    assert id_title == "Menggunakan ponsel 3 mnt — Bar"
+    assert id_title == "Menggunakan ponsel 3 mnt · Bar"
     queue = (await harness.client.get("/api/v1/events?type=queue_length", headers=owner)).json()["items"][0]
-    assert queue["title"] == "Queue length 9 people — Bar cam"
+    assert queue["title"] == "Queue length 9 people · Bar cam"
     assert len((await harness.client.get("/api/v1/events?q=bar cam", headers=owner)).json()["items"]) == 7
     assert len((await harness.client.get("/api/v1/events?q=ponsel", headers=owner)).json()["items"]) == 4
     assert len((await harness.client.get(f"/api/v1/events?zone_id={zone['id']}", headers=owner)).json()["items"]) == 4

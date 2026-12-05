@@ -49,15 +49,15 @@ describes the box:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `EDGE_DEVICE_ID` | `edge-dev` | Device id put on every message. |
-| `EDGE_TOKEN` | – | Edge device token (Bearer) for `/api/v1/edge/*`. Without it the agent uses `EDGE_CONFIG_FILE` / `EDGE_DEMO_STORE`. |
+| `EDGE_TOKEN` | - | Edge device token (Bearer) for `/api/v1/edge/*`. Without it the agent uses `EDGE_CONFIG_FILE` / `EDGE_DEMO_STORE`. |
 | `EDGE_BACKEND_URL` | `http://localhost:8000` | Backend base URL (config, HTTP ingest, media uploads). |
-| `EDGE_NATS_URL` | – | e.g. `nats://nats:4222`: JetStream ingest, commands (`cctv.cmd.<store>`), live frames, live state. |
-| `EDGE_NATS_USER` / `EDGE_NATS_PASSWORD` / `EDGE_NATS_TOKEN` / `EDGE_NATS_CREDS` | – | NATS authentication (user+password, token or a `.creds` file). |
+| `EDGE_NATS_URL` | - | e.g. `nats://nats:4222`: JetStream ingest, commands (`cctv.cmd.<store>`), live frames, live state. |
+| `EDGE_NATS_USER` / `EDGE_NATS_PASSWORD` / `EDGE_NATS_TOKEN` / `EDGE_NATS_CREDS` | - | NATS authentication (user+password, token or a `.creds` file). |
 | `EDGE_TRANSPORT` | `nats` | `nats` (JetStream, media over HTTPS) or `http` (`POST /api/v1/edge/ingest`). Falls back to `http` when no NATS URL is set. |
 | `EDGE_DATA_DIR` | `data` | Outbox DB, config cache, media, camera references, packaging catalogue. |
 | `EDGE_MODELS_DIR` | `models` | Model folder (`/models` in containers). |
-| `EDGE_CONFIG_FILE` | – | Local `EdgeConfig` JSON used when there is no backend token. |
-| `EDGE_DEMO_STORE` | – | `kemang` / `senopati`: build the demo store config locally (no backend). |
+| `EDGE_CONFIG_FILE` | - | Local `EdgeConfig` JSON used when there is no backend token. |
+| `EDGE_DEMO_STORE` | - | `kemang` / `senopati`: build the demo store config locally (no backend). |
 | `EDGE_DETECTOR` | `sim` | `sim` (simulator ground truth), `onnx` (RF-DETR ONNX export), `rfdetr` (PyTorch package; falls back to `onnx`). |
 | `EDGE_DETECTOR_MODEL` | `models/rfdetr-medium-store.onnx` | Detector model; class names from `<model>.classes.json`. |
 | `EDGE_DETECTOR_SIZE` | `560` | Input resolution when the ONNX input shape is dynamic. |
@@ -72,10 +72,12 @@ describes the box:
 | `EDGE_FACE_MODEL` | `models/face_detection_yunet_2023mar.onnx` | Optional YuNet face detector for an extra blur pass. |
 | `EDGE_RULE_EVALUATOR` | `native` | `native` (`cctv_contracts.rules.compare`) or `zen` (GoRules ZEN expressions, `zen-engine`). |
 | `EDGE_HTTP_PORT` | `8090` | Local HTTP (`/healthz`, `/metrics`, `/status`, `/live/<camera_id>`); `0` disables it. |
-| `EDGE_LOCAL_TOKEN` | – | Token for the LAN MJPEG view `/live/<camera_id>?token=…` (disabled when unset). |
-| `EDGE_LOG_LEVEL` | `INFO` | JSON logs on stderr; credentials in URLs, tokens and passwords are always masked. |
+| `EDGE_LOCAL_TOKEN` | - | Token for the LAN MJPEG view `/live/<camera_id>?token=…` (disabled when unset). |
+| `EDGE_LOG_LEVEL` (or `LOG_LEVEL`) | `info` in production, `debug` elsewhere | `run` writes JSON lines to stdout (`ts`, `level`, `service`, `version`, `env`, `logger`, `msg` plus fields); the other commands log readable text to stderr. Credentials in URLs, tokens and passwords are always masked; repeating pipeline errors are logged at most once a minute per source with a `suppressed` count. |
+| `EDGE_ENV` | `development` | `production` in the images; picks the default log level. |
+| `APP_VERSION` | `dev` | Agent version in heartbeats and log lines when no root `package.json` is present (pass `--build-arg APP_VERSION=...` to `docker build`). |
 | `EDGE_CONFIG_POLL_SECONDS` | `30` | Config poll interval (`If-None-Match`; a `config_changed` command refreshes at once). |
-| `EDGE_PIPELINE_MAX_FPS` | – | Cap on the pipeline tick rate. |
+| `EDGE_PIPELINE_MAX_FPS` | - | Cap on the pipeline tick rate. |
 | `EDGE_LIVE_MAX_CAMERAS` | `8` | Concurrent live-view cameras. |
 | `EDGE_SIM_SPEED` | `1.0` | `run` with `sim://` cameras: values other than 1 run the whole agent on an accelerated clock (timestamps are simulated). |
 | `EDGE_SIM_SEED` / `EDGE_SIM_TRAFFIC` / `EDGE_SIM_ANOMALY_RATE` | `42` / `1.0` / `1.0` | Simulator seed, customer traffic factor and anomaly rate. |
@@ -165,11 +167,11 @@ classifier's input; `ml/activity` trains on it. Do not change it without retrain
 
 ## Health and observability
 
-* `GET /healthz` – 200 while the pipeline ticks, 503 when stalled for 30 s.
-* `GET /metrics` – Prometheus (`edge_pipeline_fps`, `edge_inference_ms_p50/p95`,
+* `GET /healthz`: 200 while the pipeline ticks, 503 when stalled for 30 s.
+* `GET /metrics`: Prometheus (`edge_pipeline_fps`, `edge_inference_ms_p50/p95`,
   `edge_outbox_depth`, `edge_outbox_oldest_age_seconds`, `edge_outbox_dropped`, `edge_uplink_online`,
   `edge_camera_status{camera_id}`, `edge_camera_analysis_fps{camera_id}`, `edge_camera_tracks{camera_id}`, events).
-* `GET /status` – JSON snapshot of the pipeline, cameras, uplink and config sync.
+* `GET /status`: JSON snapshot of the pipeline, cameras, uplink and config sync.
 * Health messages every 30 s and on every camera status change: camera status, fps, resolution,
   codec, brightness, sharpness, drift score and flags (offline, blocked, low light, moved, low fps);
   device CPU/memory/disk/GPU, inference latency, outbox depth/age/drops, `config_error`.

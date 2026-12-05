@@ -10,6 +10,7 @@ must review and complete it, especially the open questions on individual-level r
 | --- | --- |
 | Controller | The retail/café brand operating the stores (client) |
 | Processor | The operator of the cloud platform (if hosted by a vendor) |
+| Sub-processors (planned) | The hosting provider of the cloud stack (section 7). Cloudflare, which serves the web app and carries browser and edge traffic to the API through its network, so TLS ends at a Cloudflare data centre that may be outside Indonesia. Google (Gemini), for aggregated metrics only |
 | Purpose | Operational analytics: staffing coverage, queues, occupancy, customer flow, workplace-policy alerts (phone use, absence from work zone) |
 | Not in scope (non-goals) | Face recognition, identifying people by name, theft detection, audio, payroll/HR integration |
 | Data subjects | Employees and customers visible to store CCTV |
@@ -49,9 +50,9 @@ Retention is configurable per data type (Admin → Retention). A nightly job enf
    change, zone and camera change, user and role change, and retention change.
 8. **Gemini privacy gate.** Only aggregated metrics and event JSON are sent to Gemini, on any tier. Frames,
    clips and faces are never sent. A code-level gate rejects any binary or image payload.
-9. **Hosting.** Deploy the cloud stack in an Indonesian region or on-premise. Encrypt in transit (TLS for
-   API, NATS and S3) and at rest (disk encryption; camera credentials and channel secrets encrypted
-   with application keys).
+9. **Hosting.** Deploy the cloud stack in an Indonesian region or on-premise (the options are in section 7).
+   Encrypt in transit (TLS for API, NATS and S3) and at rest (disk encryption; camera credentials and channel
+   secrets encrypted with application keys).
 
 ## 4. Employee monitoring policy (template)
 
@@ -87,11 +88,43 @@ To be issued in writing to employees before the pilot, after consultation with e
 | Mislabeling employee/customer leads to an unfair alert | Medium | Medium | Confidence thresholds, label lock, manager correction, review workflow, precision KPI ≥ 85 % | Low |
 | Function creep (theft, performance scoring) | Medium | High | Non-goals in the contract, no individual scoring features, audit log reviewed quarterly | Low |
 | Data breach in cloud | Low | High | RBAC, encryption, Indonesian hosting, secrets management, pen-test before go-live | Low |
+| Personal data stored or processed outside Indonesia (cloud host abroad, Cloudflare network) | Medium | High | Hosting option A or B in section 7; with option C, a UU PDP Article 56 transfer basis confirmed by counsel; Cloudflare limited to transit, listed as a sub-processor | Low with A or B; Medium with C until the transfer basis is confirmed |
 | LLM provider processing personal data | Low | Medium | Aggregates only; privacy gate; paid tier recommended for production | Low |
 
 ## 7. Open decisions for the client
 
 - [ ] Does HR policy allow individual-level employee reports? (default: **no**)
-- [ ] Hosting: Indonesian cloud region or on-premise?
+- [ ] Hosting: which option below, decided by whom and when
 - [ ] DPO contact and the data subject request process
 - [ ] Confirm the lawful basis per data subject group with counsel
+
+### Hosting options under UU PDP
+
+The cloud stack (API, worker, PostgreSQL, ClickHouse, NATS, Keycloak, object storage) holds the personal data
+listed in section 2: events about pseudonymous tracks, blurred clips and snapshots, the audit log, and the names
+and e-mail addresses of the people who use the system. Raw video stays on the edge box in every option. The
+web app is static files served by Cloudflare at `retail.weaveward.com`, and the API is reached through a
+Cloudflare Tunnel; [`operations/deployment.md`](operations/deployment.md) describes that setup, which is the
+same for every option.
+
+| Option | Where the personal data is stored | Matches the PRD as written | What it needs |
+| --- | --- | --- | --- |
+| A. Cloud VM in an Indonesian region | Jakarta, for example AWS `ap-southeast-3`, Google Cloud `asia-southeast2`, or an Indonesian provider | Yes | A provider account and a data processing agreement |
+| B. On-premise | A server the client operates, at head office or in a store | Yes | Hardware, power, backups and patching, run by the client |
+| C. DigitalOcean Droplet in Singapore (`sgp1`) | Singapore. DigitalOcean has no Indonesian region | No: the PRD requires hosting in an Indonesian region | A transfer basis under UU PDP Article 56 confirmed by counsel, the client's written agreement, and updates to this DPIA and the PRD |
+
+UU PDP Article 56 allows a transfer of personal data outside Indonesia when the destination offers protection
+equal to or higher than Indonesian law, otherwise when adequate and binding safeguards are in place, and
+otherwise with the consent of the data subjects. The implementing regulation that names countries and standard
+clauses was not confirmed as issued when this was written. Government Regulation 71/2019 lets a private-scope
+electronic system operator keep data abroad, but that does not remove the Article 56 conditions. Counsel
+confirms all of this before option C is chosen.
+
+Whichever option is chosen:
+
+- Cloudflare terminates TLS in its own data centres, which can be outside Indonesia, so it processes the
+  traffic in transit. List it as a sub-processor and in the privacy notice
+- Object storage stays with the cloud stack. Cloudflare R2 offers no Indonesian jurisdiction, so it is not used
+  for clips or snapshots
+- Record the decision here and in [`runbook.md`](runbook.md), with the name of the person who made it and the
+  date, before the pilot goes live

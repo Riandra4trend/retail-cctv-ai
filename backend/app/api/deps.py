@@ -82,6 +82,7 @@ async def get_principal(request: Request, session: SessionDep, ctx: CtxDep) -> P
         return cached
     principal = await principal_from_token(bearer_token(request), session, ctx)
     request.state.principal = principal
+    request.state.user_id = str(principal.id)
     return principal
 
 
@@ -103,6 +104,7 @@ async def get_edge_auth(request: Request, session: SessionDep) -> EdgeAuth:
     device = (await session.execute(select(EdgeDevice).where(EdgeDevice.token_prefix == parsed[0]))).scalar_one_or_none()
     if device is None or device.revoked_at is not None or not edge_tokens.verify_token(token, device.token_hash):
         raise Unauthenticated("invalid or revoked edge device token")
+    request.state.edge_device_id = device.device_id
     store = await session.get(Store, device.store_id)
     if store is None or store.deleted_at is not None:
         raise Unauthenticated("the store of this edge device no longer exists")

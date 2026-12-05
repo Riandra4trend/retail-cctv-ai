@@ -52,6 +52,7 @@ from cctv_contracts.enums import (
     PersonRole,
     ZoneType,
 )
+from cctv_contracts.log_throttle import ThrottledLogger
 from cctv_contracts.messages import (
     ActivitySegment,
     CameraHealth,
@@ -132,6 +133,7 @@ from .settings import Settings
 from .sink import MessageSink
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 LIVE_STATE_SECONDS = 5.0
 HEALTH_SECONDS = 30.0
@@ -542,7 +544,7 @@ class Runtime:
             self._periodic(t)
         except Exception:
             self.errors += 1
-            log.exception("pipeline tick failed")
+            _throttled_logger.exception("pipeline tick failed")
         stats.duration = time.perf_counter() - wall0
         self._load_shedding(t, stats.duration)
         self.ticks += 1
@@ -561,7 +563,7 @@ class Runtime:
             try:
                 f = cam.source.latest()
             except Exception as exc:
-                log.warning("source read failed: %s", exc, extra={"camera_id": str(cam.cfg.id)})
+                _throttled_logger.warning("source read failed: %s", exc, key=f"source:{cam.cfg.id}", extra={"camera_id": str(cam.cfg.id)})
                 continue
             if f is None or f.seq == cam.last_seq:
                 continue
@@ -579,7 +581,7 @@ class Runtime:
             dets_all = self.detector.detect([fr for _c, fr, _r in due])
         except Exception:
             self.errors += 1
-            log.exception("detector failed; skipping this tick's frames")
+            _throttled_logger.exception("detector failed; skipping this tick's frames")
             return
         stats.frames = len(due)
         self._frame_log.append((t, len(due)))
@@ -593,7 +595,7 @@ class Runtime:
         try:
             kps_all = self.pose.estimate(requests)
         except Exception:
-            log.exception("pose estimation failed")
+            _throttled_logger.exception("pose estimation failed")
             kps_all = [[None] * len(r[1]) for r in requests]
         # Rate-limited role evidence, batched.
         role_req: list[tuple[Frame, list[Any]]] = []
@@ -612,7 +614,7 @@ class Runtime:
         try:
             ev_all = self.role_backend.evidence(role_req) if any(role_ids) else [[] for _ in role_req]
         except Exception:
-            log.exception("role classifier failed")
+            _throttled_logger.exception("role classifier failed")
             ev_all = [[None] * len(b) for _f, b in role_req]
         for (cam, fr, raw, updated), kps, ids, evs in zip(tracked, kps_all, role_ids, ev_all, strict=True):
             keypoints = {tr.track_id: k for tr, k in zip(updated, kps, strict=True)}

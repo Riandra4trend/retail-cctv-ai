@@ -1,5 +1,5 @@
 /**
- * `useLiveStream(cameraId, { paused, fps, width, onFrame })` — one live-view WebSocket per
+ * `useLiveStream(cameraId, { paused, fps, width, onFrame })`: one live-view WebSocket per
  * caller (see {@link LiveStreamController}). React only re-renders on status transitions and for
  * the once-per-second stats; frames go straight to `onFrame` (the callee owns `frame.image`).
  */

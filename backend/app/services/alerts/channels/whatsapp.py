@@ -1,12 +1,28 @@
-"""WhatsApp Business Cloud API template message."""
+"""WhatsApp Business Cloud API template message.
+
+The API's own error text is logged; deliveries and the channel test only carry fixed reasons.
+"""
 
 from __future__ import annotations
+
+import logging
 
 import httpx
 
 from app.config import Settings
 
 from .base import AlertMessage, SendResult, retry_after_header
+
+log = logging.getLogger(__name__)
+
+KNOWN_ERROR_CODES = {
+    190: "the access token was rejected",
+    100: "the request parameters were rejected; check the phone number",
+    131026: "the recipient's number cannot receive WhatsApp messages",
+    131030: "the recipient's number is not on the allowed list of this test account",
+    132000: "the message template parameters do not match the approved template",
+    132001: "the message template does not exist or is not approved for this language",
+}
 
 
 class WhatsAppSender:
@@ -45,11 +61,18 @@ class WhatsAppSender:
         if 200 <= resp.status_code < 300:
             return SendResult.success()
         try:
-            err = (resp.json().get("error") or {}).get("message") or f"HTTP {resp.status_code}"
-        except ValueError:
-            err = f"HTTP {resp.status_code}"
+            error = resp.json().get("error")
+        except (ValueError, AttributeError):
+            error = None
+        if not isinstance(error, dict):
+            error = {}
+        log.warning(
+            "whatsapp send failed",
+            extra={"status": resp.status_code, "provider_code": error.get("code"), "provider_error": str(error.get("message") or "")[:300]},
+        )
         if resp.status_code == 429:
-            return SendResult.transient(f"whatsapp rate limited: {err}", retry_after_header(resp.headers.get("retry-after")))
+            return SendResult.transient(f"whatsapp rate limited (HTTP {resp.status_code})", retry_after_header(resp.headers.get("retry-after")))
         if resp.status_code >= 500:
-            return SendResult.transient(f"whatsapp error: {err}")
-        return SendResult.permanent(f"whatsapp rejected the message: {str(err)[:300]}")
+            return SendResult.transient(f"whatsapp error (HTTP {resp.status_code})")
+        reason = KNOWN_ERROR_CODES.get(error.get("code"), f"HTTP {resp.status_code}")
+        return SendResult.permanent(f"whatsapp rejected the message: {reason}")

@@ -22,6 +22,7 @@ import httpx
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from cctv_contracts.log_throttle import ThrottledLogger
 from cctv_contracts.rules import describe_rule, format_duration
 
 from app.models import AlertDelivery, Camera, Event, NotificationChannel, Rule, Store, Zone, utcnow
@@ -40,6 +41,7 @@ if TYPE_CHECKING:
     from app.context import AppContext
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 LEASE_SECONDS = 60
 MAX_BACKOFF_SECONDS = 300
@@ -94,7 +96,7 @@ class AlertDispatcher:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("alert dispatcher iteration failed")
+                _throttled_logger.exception("alert dispatcher iteration failed")
                 processed = 0
             if processed:
                 continue

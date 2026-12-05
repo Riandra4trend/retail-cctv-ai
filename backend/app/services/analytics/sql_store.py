@@ -18,6 +18,7 @@ from uuid import UUID
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from cctv_contracts.log_throttle import ThrottledLogger
 from cctv_contracts.messages import ActivitySegment, HeatmapGrid, LineCrossing, MetricPoint, TableSession, ZoneVisit
 from cctv_contracts.schedule import get_zone
 
@@ -49,6 +50,7 @@ from .sql_tables import (
 )
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 _TABLES = {t.name: t for t in ALL_TABLES}
 _CHUNK = 5_000
@@ -72,7 +74,7 @@ class SqlAnalyticsStore:
                 await conn.execute(select(func.count()).select_from(metric_rollups).limit(1))
             return True
         except Exception:  # pragma: no cover - infrastructure
-            log.warning("analytics ping failed", exc_info=True)
+            _throttled_logger.warning("analytics ping failed", exc_info=True)
             return False
 
     # ------------------------------------------------------------------ inserts

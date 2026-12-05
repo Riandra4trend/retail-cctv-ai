@@ -11,14 +11,19 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.config import get_settings
+from app.logging import SERVICE_MIGRATE, configure_logging
 from app.models import Base
 from app.services.analytics.sql_tables import analytics_metadata
 
 config = context.config
-if config.config_file_name is not None and config.attributes.get("configure_logger", True):
-    fileConfig(config.config_file_name, disable_existing_loggers=False)
-
 settings = get_settings()
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
+    # Containers log JSON lines (CCTV_LOG_JSON / production); alembic.ini's text format is for local runs.
+    if settings.logging_json:
+        configure_logging(settings, SERVICE_MIGRATE)
+    else:
+        fileConfig(config.config_file_name, disable_existing_loggers=False)
+
 url = config.get_main_option("sqlalchemy.url") or settings.database_url
 config.set_main_option("sqlalchemy.url", url)
 

@@ -180,7 +180,7 @@ export function RealtimeProvider({ children, enabled = true }: { children: React
         clearTimers();
         if (wsRef.current === ws) wsRef.current = null;
         if (disposed) return;
-        // 4401/4403/1008: the token was rejected — renew before reconnecting.
+        // 4401/4403/1008: the token was rejected, so renew it before reconnecting.
         if (e.code === 4401 || e.code === 4403 || e.code === 1008) needsFreshToken = true;
         scheduleReconnect();
       };

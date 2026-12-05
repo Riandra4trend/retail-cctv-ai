@@ -11,6 +11,7 @@ import {
   formatRatio,
   formatRelativeTime,
   formatSignedPercent,
+  NOT_SET,
   weekdayName,
 } from './format';
 import {
@@ -32,7 +33,8 @@ describe('formatDuration (mirrors format_duration)', () => {
     expect(formatDuration(0, 'en')).toBe('0 s');
     expect(formatDuration(120, 'id')).toBe('2 mnt');
     expect(formatDuration(3725, 'id')).toBe('1 j 2 mnt');
-    expect(formatDuration(null, 'en')).toBe('—');
+    expect(formatDuration(null, 'en')).toBe(NOT_SET);
+    expect(NOT_SET).toBe('-');
   });
 });
 
@@ -94,7 +96,7 @@ describe('formatters', () => {
   it('formats dates in the store timezone', () => {
     expect(formatDateTime('2026-10-05T01:05:00Z', 'en', 'Asia/Jakarta', 'time')).toBe('08:05');
     expect(formatDateTime('2026-10-05T01:05:00Z', 'id', 'Asia/Jakarta', 'time')).toMatch(/08[.:]05/);
-    expect(formatDateTime(null, 'en', 'Asia/Jakarta')).toBe('—');
+    expect(formatDateTime(null, 'en', 'Asia/Jakarta')).toBe(NOT_SET);
     expect(formatLocalDate('2026-10-05', 'en')).toContain('2026');
   });
 

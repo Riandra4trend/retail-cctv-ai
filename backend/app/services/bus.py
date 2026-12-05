@@ -13,7 +13,12 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from cctv_contracts.log_throttle import ThrottledLogger
+
+from app.logging import redact_url
+
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 
 class BusError(Exception):
@@ -103,6 +108,7 @@ class NatsBus:
         connect_timeout: float = 3.0,
     ) -> None:
         self.url = url
+        self.safe_url = redact_url(url)
         self.name = name
         self._auth: dict[str, Any] = {}
         if user:
@@ -125,7 +131,10 @@ class NatsBus:
         try:
             await self._connect()
         except Exception as exc:
-            log.warning("NATS connection to %s failed (%s); retrying in the background", self.url, exc.__class__.__name__)
+            log.warning(
+                "NATS connection failed; retrying in the background",
+                extra={"nats_url": self.safe_url, "error": exc.__class__.__name__},
+            )
             self._connector = asyncio.create_task(self._connect_loop(), name="nats-connect")
 
     async def _connect_loop(self) -> None:
@@ -135,7 +144,11 @@ class NatsBus:
             try:
                 await self._connect()
                 return
-            except Exception:
+            except Exception as exc:
+                _throttled_logger.warning(
+                    "NATS reconnect attempt failed",
+                    extra={"nats_url": self.safe_url, "error": exc.__class__.__name__, "retry_seconds": delay},
+                )
                 delay = min(delay * 2, 30.0)
 
     async def _connect(self) -> None:
@@ -164,7 +177,7 @@ class NatsBus:
             error_cb=_error,
             **self._auth,
         )
-        log.info("connected to NATS at %s", self.url)
+        log.info("connected to NATS", extra={"nats_url": self.safe_url})
         for sub in list(self._subs):
             if sub.active and sub.native is None:
                 await self._do_subscribe(sub)
@@ -185,10 +198,11 @@ class NatsBus:
             try:
                 await self.nc.drain()
             except Exception:
+                log.debug("NATS drain failed; closing the connection", exc_info=True)
                 try:
                     await self.nc.close()
                 except Exception:
-                    pass
+                    log.debug("NATS close failed", exc_info=True)
 
     async def publish(self, subject: str, data: bytes, headers: dict[str, str] | None = None) -> None:
         if not self.connected:

@@ -18,7 +18,7 @@ import { Card, Legend, PageHeader } from '@/components/ui/Layout';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { normalizeLocalTime } from '@/contracts';
-import { formatDuration, weekdayName } from '@/lib/format';
+import { formatDuration, NOT_SET, weekdayName } from '@/lib/format';
 import { SERIES } from '@/lib/palette';
 import { ShiftFormModal } from './ShiftFormModal';
 import { DAY_MINUTES, isOvernight, shiftBars, shiftWorkMinutes } from './shiftTimeline';
@@ -198,7 +198,7 @@ export default function ShiftsPage() {
                         ) : null}
                         <div className="text-xs muted">{t('shifts.table.worked', { duration: formatDuration(shiftWorkMinutes(s) * 60, lang) })}</div>
                       </td>
-                      <td className="text-sm">{s.breaks.length ? s.breaks.map((b) => `${fmtTime(b.start)}–${fmtTime(b.end)}`).join(', ') : '—'}</td>
+                      <td className="text-sm">{s.breaks.length ? s.breaks.map((b) => `${fmtTime(b.start)}–${fmtTime(b.end)}`).join(', ') : NOT_SET}</td>
                       <td className="num">{s.required_staff}</td>
                       <td>{s.active ? <Badge tone="success">{t('common.enabled')}</Badge> : <Badge tone="outline">{t('common.disabled')}</Badge>}</td>
                       {canManage ? (

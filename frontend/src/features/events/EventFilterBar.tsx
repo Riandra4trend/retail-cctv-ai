@@ -96,77 +96,86 @@ export function EventFilterBar({ state, onChange, onClear, stores, storeIds, ran
   const zoneMissing = Boolean(state.zoneId) && zones.isSuccess && !visibleZones.some((z) => z.id === state.zoneId);
 
   const storeValue = state.stores === ALL_STORES ? [] : storeIds;
+  // Phones: search stays visible, the other filters fold behind a toggle.
+  const [showMore, setShowMore] = useState(false);
+  // The store choice follows the store selector, so it is not counted as a folded filter.
+  const activeCount = [state.types.length > 0, state.severities.length > 0, state.statuses.length > 0, state.cameraId, state.zoneId].filter(Boolean).length;
 
   return (
     <div className="stack-sm">
-      <div className="toolbar events-filters">
-        {stores.length > 1 ? (
+      <div className={['toolbar events-filters', showMore && 'is-expanded'].filter(Boolean).join(' ')}>
+        <Button className="events-filters__toggle show-sm" icon="filter" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
+          {activeCount > 0 ? t('events.filters.toggleCount', { count: activeCount }) : t('events.filters.toggle')}
+        </Button>
+        <div className="events-filters__more">
+          {stores.length > 1 ? (
+            <MultiSelect
+              label={t('common.stores')}
+              options={storeOptions}
+              value={storeValue}
+              placeholder={t('events.filters.allStores')}
+              onChange={(ids) => onChange({ stores: ids.length > 0 ? ids : ALL_STORES, cameraId: null, zoneId: null })}
+            />
+          ) : null}
           <MultiSelect
-            label={t('common.stores')}
-            options={storeOptions}
-            value={storeValue}
-            placeholder={t('events.filters.allStores')}
-            onChange={(ids) => onChange({ stores: ids.length > 0 ? ids : ALL_STORES, cameraId: null, zoneId: null })}
+            label={t('common.type')}
+            options={typeOptions}
+            value={state.types}
+            placeholder={t('events.filters.allTypes')}
+            onChange={(types) => onChange({ types })}
           />
-        ) : null}
-        <MultiSelect
-          label={t('common.type')}
-          options={typeOptions}
-          value={state.types}
-          placeholder={t('events.filters.allTypes')}
-          onChange={(types) => onChange({ types })}
-        />
-        <MultiSelect
-          label={t('events.filters.severity')}
-          options={severityOptions}
-          value={state.severities}
-          placeholder={t('events.filters.allSeverities')}
-          onChange={(severities) => onChange({ severities })}
-          width={220}
-        />
-        <MultiSelect
-          label={t('common.status')}
-          options={statusOptions}
-          value={state.statuses}
-          placeholder={t('events.filters.allStatuses')}
-          onChange={(statuses) => onChange({ statuses })}
-          width={220}
-        />
-        {singleStoreId ? (
-          <>
-            <Field label={t('common.camera')} hint={cameras.isError ? t('events.filters.optionsError') : undefined}>
-              <Select
-                value={state.cameraId ?? ''}
-                onChange={(e) => {
-                  const cameraId = e.target.value || null;
-                  const zone = zoneList.find((z) => z.id === state.zoneId);
-                  const keepZone = Boolean(zone) && (cameraId === null || zone?.camera_id === cameraId);
-                  onChange({ cameraId, zoneId: keepZone ? state.zoneId : null });
-                }}
-              >
-                <option value="">{t('events.filters.allCameras')}</option>
-                {cameraList.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-                {cameraMissing && state.cameraId ? <option value={state.cameraId}>{t('events.filters.unknownCamera')}</option> : null}
-              </Select>
-            </Field>
-            <Field label={t('common.zone')} hint={zones.isError ? t('events.filters.optionsError') : undefined}>
-              <Select value={state.zoneId ?? ''} onChange={(e) => onChange({ zoneId: e.target.value || null })}>
-                <option value="">{t('events.filters.allZones')}</option>
-                {visibleZones.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {z.name}
-                  </option>
-                ))}
-                {zoneMissing && state.zoneId ? <option value={state.zoneId}>{t('events.filters.unknownZone')}</option> : null}
-              </Select>
-            </Field>
-          </>
-        ) : null}
-        <DateRangePicker value={range} timeZone={timeZone} onChange={(r) => onChange({ range: rangeStateFromPicker(r, timeZone) })} />
+          <MultiSelect
+            label={t('events.filters.severity')}
+            options={severityOptions}
+            value={state.severities}
+            placeholder={t('events.filters.allSeverities')}
+            onChange={(severities) => onChange({ severities })}
+            width={220}
+          />
+          <MultiSelect
+            label={t('common.status')}
+            options={statusOptions}
+            value={state.statuses}
+            placeholder={t('events.filters.allStatuses')}
+            onChange={(statuses) => onChange({ statuses })}
+            width={220}
+          />
+          {singleStoreId ? (
+            <>
+              <Field label={t('common.camera')} hint={cameras.isError ? t('events.filters.optionsError') : undefined}>
+                <Select
+                  value={state.cameraId ?? ''}
+                  onChange={(e) => {
+                    const cameraId = e.target.value || null;
+                    const zone = zoneList.find((z) => z.id === state.zoneId);
+                    const keepZone = Boolean(zone) && (cameraId === null || zone?.camera_id === cameraId);
+                    onChange({ cameraId, zoneId: keepZone ? state.zoneId : null });
+                  }}
+                >
+                  <option value="">{t('events.filters.allCameras')}</option>
+                  {cameraList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                  {cameraMissing && state.cameraId ? <option value={state.cameraId}>{t('events.filters.unknownCamera')}</option> : null}
+                </Select>
+              </Field>
+              <Field label={t('common.zone')} hint={zones.isError ? t('events.filters.optionsError') : undefined}>
+                <Select value={state.zoneId ?? ''} onChange={(e) => onChange({ zoneId: e.target.value || null })}>
+                  <option value="">{t('events.filters.allZones')}</option>
+                  {visibleZones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name}
+                    </option>
+                  ))}
+                  {zoneMissing && state.zoneId ? <option value={state.zoneId}>{t('events.filters.unknownZone')}</option> : null}
+                </Select>
+              </Field>
+            </>
+          ) : null}
+          <DateRangePicker value={range} timeZone={timeZone} onChange={(r) => onChange({ range: rangeStateFromPicker(r, timeZone) })} />
+        </div>
         <div className="field events-filters__search">
           <span className="field__label" aria-hidden="true">
             {t('common.search')}

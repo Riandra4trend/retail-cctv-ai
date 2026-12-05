@@ -117,6 +117,48 @@ async def test_chat_fallback_answers(seeded: Harness) -> None:
     assert "unavailable" in r.json()["answer"] and r.json()["tool_calls"] == []
 
 
+async def test_chat_fallback_covers_common_questions(seeded: Harness) -> None:
+    owner = await seeded.headers(OWNER)
+    kmg = await _kemang(seeded)
+
+    async def ask(*questions: str, locale: str = "id", headers: dict[str, str] = owner) -> dict[str, Any]:
+        messages = [{"role": "user", "content": q} for q in questions]
+        r = await seeded.client.post("/api/v1/chat", json={"store_id": str(kmg.id), "messages": messages, "locale": locale}, headers=headers)
+        assert r.status_code == 200
+        body = r.json()
+        assert body["source"] == "fallback"
+        return body
+
+    def tools(body: dict[str, Any]) -> list[str]:
+        return [c["name"] for c in body["tool_calls"]]
+
+    body = await ask("Berapa rata-rata waktu antre kemarin?")
+    assert tools(body) == ["get_queue_stats"] and body["tool_calls"][0]["arguments"] == {"period": "yesterday"}
+    assert "antre" in body["answer"].lower() and "tidak tersedia" not in body["answer"]
+    body = await ask("Zona mana yang waktu tinggalnya paling lama hari ini?")
+    assert tools(body) == ["get_dwell"]
+    body = await ask("Berapa pelanggan yang datang hari ini dibanding minggu lalu?")
+    assert tools(body) == ["get_traffic"] and "minggu lalu" in body["answer"]
+    body = await ask("How many visitors yesterday compared to the day before?", locale="en")
+    assert tools(body) == ["get_traffic"] and "the day before" in body["answer"]
+    body = await ask("Bagaimana performa staf kemarin?")
+    assert tools(body) == ["get_workforce_summary"] and "agregat" in body["answer"]
+    body = await ask("Bagaimana performa staf kemarin?", headers=await seeded.headers("analyst@demo.local"))
+    assert tools(body) == [] and "izin" in body["answer"]  # analyst lacks reports.workforce
+    body = await ask("Ada kejadian apa saja minggu ini?")
+    assert tools(body) == ["get_events_summary"]
+    body = await ask("Berapa okupansi puncak hari ini?")
+    assert tools(body) == ["get_occupancy"]
+    body = await ask("Jam buka toko?")
+    assert tools(body) == ["get_store_info"] and "07:00" in body["answer"]
+    body = await ask("Berapa pengunjung dan antrean kemarin?")
+    assert tools(body) == ["get_queue_stats", "get_traffic"]
+    body = await ask("Berapa rata-rata waktu antre kemarin?", "kalau minggu lalu?")
+    assert tools(body) == ["get_queue_stats"] and body["tool_calls"][0]["arguments"] == {"period": "last_week"}
+    body = await ask("halo")
+    assert tools(body) == [] and "Contoh" in body["answer"]
+
+
 async def test_chat_rbac(seeded: Harness) -> None:
     async with seeded.ctx.db.session() as s:
         snp = (await s.execute(select(Store).where(Store.code == "JKT-SNP"))).scalar_one()

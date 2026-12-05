@@ -112,7 +112,7 @@ export function trackLabel(track: Pick<LiveTrack, 'role' | 'state'>, text: Track
   return state ? `${role} · ${state.toLocaleLowerCase(locale)}` : role;
 }
 
-/** "Bar · 3" — the live head-count is appended when the frame reports one. */
+/** "Bar · 3": the live head-count is appended when the frame reports one. */
 export function zoneLabel(name: string, count: number | undefined, formatCount: (n: number) => string): string {
   return typeof count === 'number' && Number.isFinite(count) ? `${name} · ${formatCount(count)}` : name;
 }

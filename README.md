@@ -1,4 +1,4 @@
-# Store & Workforce Vision — Retail/Café CCTV AI (PRD 1)
+# Store & Workforce Vision: Retail/Café CCTV AI (PRD 1)
 
 This system turns a store's existing CCTV into a live event stream: working zones, phone use, occupancy,
 queues and customer movement, with configurable rules and alerts in under 10 seconds. Perception runs on one
@@ -29,10 +29,13 @@ docker compose --profile demo up -d --build
 
 | URL | What |
 | --- | --- |
-| http://localhost:3000 | Web app. Sign in with `owner@demo.local` / `demo1234` (also `area.manager@`, `manager.kemang@`, `manager.senopati@`, `hr@`, `analyst@`, `admin@` — each shows a different role) |
-| http://localhost:8000/docs | API (OpenAPI UI) |
+| http://localhost:3000 | Web app. Sign in with `owner@demo.local` / `demo1234` (also `area.manager@`, `manager.kemang@`, `manager.senopati@`, `hr@`, `analyst@`, `admin@`; each shows a different role) |
+| http://localhost:8000/api/v1/docs | API (OpenAPI UI) |
 | http://localhost:8080 | Keycloak admin (`admin` / `admin`) |
 | http://localhost:8090/status | Edge agent of the Kemang demo store |
+
+These ports listen on 127.0.0.1 only. MediaMTX RTSP 8554 and RTMP 1935 are the exception, so phones on the LAN
+can publish to them; the header of `docker-compose.yml` shows how to open another port to the LAN.
 
 The demo seeds two pilot stores (Kemang, Senopati) with floors, calibrated cameras, zones, shifts, starter
 rules and 28 days of history. It also starts two **simulated edge boxes**. They render a synthetic café from
@@ -46,12 +49,15 @@ Without Keycloak: set `AUTH_MODE=dev` in `.env` to get one-click demo logins.
 
 | Path | What |
 | --- | --- |
+| [`AGENTS.md`](AGENTS.md) | Rules for every change: what to read first, logging and errors, versions, pull requests |
 | [`docs/PRD.md`](docs/PRD.md) | The product requirements |
 | [`docs/architecture.md`](docs/architecture.md) | System design and key decisions |
 | [`docs/api.md`](docs/api.md) · [`docs/openapi.json`](docs/openapi.json) | REST/WebSocket contract |
 | [`docs/prd-traceability.md`](docs/prd-traceability.md) | Every CV-FR requirement and NFR → code and tests |
 | [`docs/privacy-dpia.md`](docs/privacy-dpia.md) | UU PDP privacy controls, DPIA template, monitoring policy, signage |
 | [`docs/camera-placement-guide.md`](docs/camera-placement-guide.md) · [`docs/runbook.md`](docs/runbook.md) | Site audit / operations |
+| [`docs/operations/`](docs/operations) | Deployment (web app on Cloudflare, API behind a Cloudflare Tunnel, hosting options) and logging |
+| [`docs/connecting-cameras.md`](docs/connecting-cameras.md) | Connecting real CCTV/IP cameras, NVR/DVR channels and phones (brand URL patterns, MediaMTX publishing, network notes) |
 | [`contracts/`](contracts) | Shared Python package: rule model and semantics, edge config, edge→cloud messages, commands, geometry/homography, schedules, demo scene |
 | [`edge/`](edge) | Edge agent: ingest, privacy masks, detection, tracking, pose, role, activity, phone, analytics, rules engine, clips, outbox, live view, health, simulator |
 | [`backend/`](backend) | FastAPI API + worker: auth/RBAC, setup, rules, ingest, events workflow, alerts, analytics (ClickHouse/SQL), reports, LLM features, retention, audit |
@@ -62,28 +68,29 @@ Without Keycloak: set `AUTH_MODE=dev` in `.env` to get one-click demo logins.
 
 ## Development
 
+Every command runs from the repository root through `make` (GNU make; Git Bash on Windows). `make help` lists
+the targets.
+
 ```bash
-make setup          # venvs for edge and backend (+ contracts), npm install for the web app
-make test           # contracts, edge, backend, ML and web app test suites
+make setup          # venvs for edge, backend and e2e (+ contracts), npm install for the web app, git hooks
+make check          # ruff on the changed Python files, Biome, web app typecheck
+make test           # contracts, edge, backend, ML, web app and end-to-end suites
 make simulate       # 30 simulated minutes of the demo café through the edge pipeline (no Docker)
 ```
 
-Individual components (Windows paths shown; use `bin/` on Linux/macOS):
+Individual components:
 
 ```bash
-# backend API on :8000 with SQLite and dev login
-cd backend && .venv/Scripts/python -m app.cli seed-demo --history-days 7
-CCTV_AUTH_MODE=dev .venv/Scripts/python -m uvicorn app.main:create_app --factory --port 8000
+make seed && make api   # backend API on :8000 with SQLite and the dev login
+make web                # web app on :5173 (proxies /api to :8000)
+make test-e2e           # end-to-end: edge pipeline → backend
 
-# web app on :5173 (proxies /api to :8000)
-cd frontend && npm run dev
-
-# edge simulation without a backend (writes every outgoing message as JSONL)
-cd edge && .venv/Scripts/python -m edge_agent simulate --minutes 10 --force-anomalies --out ../data/sim.jsonl
-
-# end-to-end: edge pipeline → backend
-.venv/Scripts/python -m pytest e2e -q
+# edge simulation without a backend, writing every outgoing message as JSONL
+# (Windows path shown; use bin/ on Linux/macOS)
+edge/.venv/Scripts/python -m edge_agent simulate --minutes 10 --force-anomalies --data-dir edge/data/simulate --out data/sim.jsonl
 ```
+
+Before changing anything, read [`AGENTS.md`](AGENTS.md).
 
 ## Verification status
 
@@ -109,9 +116,11 @@ Cross-component checks were also run:
 
 ## Going to production
 
-1. **Cloud.** Run `docker-compose.yml` without the `demo` profile in an Indonesian region or on-premise.
-   Set `CCTV_ENV=production`, a strong `CCTV_SECRET_KEY`, real Keycloak users, and TLS. Then work through the
-   checklist in [`docs/runbook.md`](docs/runbook.md).
+1. **Cloud.** Record the hosting option with the client first ([`docs/privacy-dpia.md`](docs/privacy-dpia.md),
+   section 7: an Indonesian region or on-premise as the PRD requires). Then follow
+   [`docs/operations/deployment.md`](docs/operations/deployment.md): the stack without the `demo` profile behind a
+   Cloudflare Tunnel, the web app on Cloudflare at `retail.weaveward.com`, `CCTV_ENV=production`, Keycloak in
+   production mode, and the go-live checklist in [`docs/runbook.md`](docs/runbook.md).
 2. **Per store.**
    - Audit cameras with [`docs/camera-placement-guide.md`](docs/camera-placement-guide.md).
    - Register the edge box in the web app (Admin → Stores → Edge devices) to get its device token.

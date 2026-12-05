@@ -1,0 +1,65 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
+	"vcs": {
+		"enabled": false,
+		"clientKind": "git",
+		"useIgnoreFile": false
+	},
+	"files": {
+		"ignoreUnknown": false,
+		"includes": [
+			"biome.json",
+			"wrangler.jsonc",
+			"tsconfig.worker.json",
+			"worker/**/*.ts",
+			"build/**/*.ts",
+			"src/api/clientErrors.test.ts",
+			"src/api/errorCodes.ts",
+			"src/api/requestId.ts",
+			"src/api/requestId.test.ts",
+			"src/api/requestLog.ts",
+			"src/api/responseBody.ts",
+			"src/app/bootFailures.test.tsx",
+			"src/app/ErrorBoundary.test.tsx",
+			"src/app/pages/ServiceUnavailableNotice.tsx",
+			"src/app/pages/ServiceUnavailableNotice.test.tsx",
+			"src/lib/errors.test.ts",
+			"src/lib/logCore.ts",
+			"src/lib/logCore.test.ts",
+			"src/lib/logger.ts",
+			"src/lib/redact.ts",
+			"src/lib/redact.test.ts",
+			"src/lib/throttle.ts",
+			"src/lib/useOnlineStatus.ts"
+		]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
+	"assist": {
+		"actions": {
+			"source": {
+				"organizeImports": "off"
+			}
+		}
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"recommended": true,
+			"correctness": {
+				"useExhaustiveDependencies": "off"
+			},
+			"suspicious": {
+				"noArrayIndexKey": "off"
+			}
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double",
+			"semicolons": "always"
+		}
+	}
+}

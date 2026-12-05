@@ -16,9 +16,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from cctv_contracts.log_throttle import ThrottledLogger
+
 from app.config import Settings
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 CHUNK = 256 * 1024
 
@@ -81,6 +84,7 @@ class LocalStorage:
             await asyncio.to_thread(self.root.mkdir, parents=True, exist_ok=True)
             return self.root.is_dir() and os.access(self.root, os.W_OK)
         except OSError:
+            _throttled_logger.warning("local media storage is not writable", exc_info=True)
             return False
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:
@@ -220,6 +224,7 @@ class S3Storage:
             await asyncio.to_thread(self.client.head_bucket, Bucket=self.bucket)
             return True
         except Exception:
+            _throttled_logger.warning("S3 storage ping failed", exc_info=True)
             return False
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:

@@ -22,7 +22,7 @@ from edge_agent.demo_config import build_demo_config
 from edge_agent.ingest.onvif import build_probe, discover, guess_rtsp_urls, parse_probe_matches, parse_scopes
 from edge_agent.ingest.probe import probe_stream
 from edge_agent.ingest.source import file_url_to_path, fourcc_to_str
-from edge_agent.logging import JsonFormatter, SecretScrubber, mask_url, register_secret, scrub
+from edge_agent.logging import JsonFormatter, SecretScrubber, mask_url, register_secret, scrub, setup_logging
 from edge_agent.runtime import Runtime
 from edge_agent.settings import Settings
 from edge_agent.sim.render import SceneRenderer
@@ -60,11 +60,23 @@ async def test_ping_and_invalid_requests(runtime: Runtime):
     rep = await _cmd(h, CommandType.PING, {})
     assert rep["ok"] and rep["data"]["config_version"] == runtime.config.version
     bad = json.loads(await h.handle_raw(b'{"type": "snapshot", "request_id": "%s", "payload": {}}' % str(uuid.uuid4()).encode()))
-    assert not bad["ok"] and "camera_id" in bad["error"]
-    assert not json.loads(await h.handle_raw(b"not json"))["ok"]
-    assert not json.loads(await h.handle_raw(b'{"type": "self_destruct"}'))["ok"]
+    assert not bad["ok"] and bad["code"] == "invalid_payload" and "camera_id" in bad["error"]
+    not_json = json.loads(await h.handle_raw(b"not json"))
+    assert not not_json["ok"] and not_json["code"] == "invalid_json"
+    unsupported = json.loads(await h.handle_raw(b'{"type": "self_destruct"}'))
+    assert not unsupported["ok"] and unsupported["code"] == "invalid_payload"
     unknown = await _cmd(h, CommandType.SNAPSHOT, {"camera_id": str(uuid.uuid4())})
-    assert not unknown["ok"] and "unknown camera" in unknown["error"]
+    assert not unknown["ok"] and unknown["code"] == "unknown_camera" and "unknown camera" in unknown["error"]
+
+
+async def test_crashing_command_replies_with_a_code_not_the_exception_text(runtime: Runtime):
+    def crash(timeout: float, username: str | None, password: str | None):
+        raise RuntimeError(f"cannot reach rtsp://admin:{password}@10.0.0.9/stream with password={password}")
+
+    h = CommandHandler(runtime, discover_fn=crash)
+    rep = await _cmd(h, CommandType.DISCOVER_ONVIF, {"username": "admin", "password": "hunter2"})
+    assert not rep["ok"] and rep["code"] == "internal_error"
+    assert rep["error"].startswith("RuntimeError") and "hunter2" not in rep["error"] and "rtsp" not in rep["error"]
 
 
 async def test_snapshot_masked_unmasked_and_stale(runtime: Runtime):
@@ -79,7 +91,7 @@ async def test_snapshot_masked_unmasked_and_stale(runtime: Runtime):
     assert img2[2:10, 2:30].max() > 30
     runtime.clock.advance(15.0)  # no new frames for 15 s
     stale = await _cmd(h, CommandType.SNAPSHOT, {"camera_id": str(cid)})
-    assert not stale["ok"] and "10 s" in stale["error"]
+    assert not stale["ok"] and stale["code"] == "camera_offline" and "10 s" in stale["error"]
 
 
 async def test_probe_command_on_a_generated_file(runtime: Runtime, tmp_path: Path):
@@ -212,9 +224,32 @@ def test_logging_never_leaks_credentials():
     assert "abc.def" not in text and "super-secret-token" not in text and "hunter2" not in text and "u:p@" not in text
     rec = logging.LogRecord("x", logging.INFO, __file__, 1, "opening %s", ("rtsp://a:b@cam/1",), None)
     rec.url = "http://user:pw@host/"
+    rec.creds = {"password": "pw-plain", "user": "admin"}
     SecretScrubber().filter(rec)
-    out = json.loads(JsonFormatter().format(rec))
+    out = json.loads(JsonFormatter("production").format(rec))
     assert out["msg"] == "opening rtsp://***@cam/1" and out["url"] == "http://***@host/" and out["level"] == "info"
+    assert out["service"] == "cctv-edge" and out["env"] == "production" and out["version"]
+    assert out["creds"] == {"password": "***", "user": "admin"}
+
+
+def test_service_logs_go_to_stdout_and_cli_logs_to_stderr(capsys: pytest.CaptureFixture[str]):
+    root = logging.getLogger()
+    level = root.level
+    try:
+        setup_logging("INFO", json_output=True, env="production")
+        logging.getLogger("edge_agent.test").info("tick", extra={"camera_id": "cam-1"})
+        out, err = capsys.readouterr()
+        line = json.loads(out.strip().splitlines()[-1])
+        assert line["msg"] == "tick" and line["camera_id"] == "cam-1" and line["service"] == "cctv-edge" and "tick" not in err
+        setup_logging("INFO", json_output=False)
+        logging.getLogger("edge_agent.test").warning("probe slow")
+        out, err = capsys.readouterr()
+        assert "probe slow" in err and "probe slow" not in out
+    finally:
+        for h in list(root.handlers):
+            if getattr(h, "_edge_handler", False):
+                root.removeHandler(h)
+        root.setLevel(level)
 
 
 def test_settings_from_environment(monkeypatch):
@@ -228,6 +263,14 @@ def test_settings_from_environment(monkeypatch):
     assert "tok" in s.secrets()
     with pytest.raises(ValueError):
         Settings(log_level="LOUD", _env_file=None)  # type: ignore[call-arg]
+    for name in ("EDGE_LOG_LEVEL", "LOG_LEVEL", "EDGE_ENV"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings(_env_file=None).logging_level == "DEBUG"  # type: ignore[call-arg]
+    assert Settings(env="production", _env_file=None).logging_level == "INFO"  # type: ignore[call-arg]
+    monkeypatch.setenv("LOG_LEVEL", "warn")
+    assert Settings(env="production", _env_file=None).logging_level == "WARNING"  # type: ignore[call-arg]
+    monkeypatch.setenv("EDGE_LOG_LEVEL", "error")
+    assert Settings(_env_file=None).logging_level == "ERROR"  # type: ignore[call-arg]
 
 
 def test_source_helpers():

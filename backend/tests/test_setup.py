@@ -82,7 +82,11 @@ async def test_org_settings_patch(harness: Harness, world: World) -> None:
     s = r.json()["settings"]
     assert s["hr_individual_reports"] is True and s["summary_local_time"] == "07:30"
     r = await harness.client.patch("/api/v1/org", json={"settings": {"edge_settings": {"unknown_knob": 1}}}, headers=owner)
-    assert r.status_code == 400
+    assert r.status_code == 422 and r.json()["error"]["code"] == "validation_error"
+    assert r.json()["error"]["details"] == [{"loc": ["body", "settings", "edge_settings", "unknown_knob"], "msg": "unknown edge setting"}]
+    r = await harness.client.patch("/api/v1/org", json={"settings": {"edge_settings": {"phone_confidence": "high"}}}, headers=owner)
+    assert r.status_code == 422 and r.json()["error"]["details"][0]["loc"][:4] == ["body", "settings", "edge_settings", "phone_confidence"]
+    assert "Traceback" not in r.text and "pydantic" not in r.text
     r = await harness.client.patch("/api/v1/org", json={"settings": {"weekly_summary_day": 9}}, headers=owner)
     assert r.status_code == 422
     async with harness.ctx.db.session() as sess:

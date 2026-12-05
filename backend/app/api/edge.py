@@ -9,11 +9,13 @@ from typing import Any
 
 from fastapi import APIRouter, File, Form, Header, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 
 from cctv_contracts.config import EdgeConfig
-from cctv_contracts.messages import EventMessage, IngestRejection, IngestResult
+from cctv_contracts.messages import EventMessage, IngestRejection, IngestResult, parse_message
 
-from app.errors import BadRequest, Forbidden, PayloadTooLarge, ValidationFailed
+from app.errors import BadRequest, Forbidden, PayloadTooLarge, ValidationFailed, validation_failed_from
+from app.messages import EVENT_PART_NOT_JSON, MEDIA_UPLOAD_REJECTED, STORE_FORBIDDEN
 from app.models import Event, utcnow
 from app.schemas.events import MediaStatusOut
 from app.services.edge_config import build_edge_config, etag_matches
@@ -28,6 +30,7 @@ router = APIRouter(prefix="/edge", tags=["edge"])
 
 MAX_BATCH = 500
 MAX_INGEST_BYTES = 32 * 1024 * 1024
+EVENT_PART_LOC = ("body", "event")
 
 
 @router.get("/config", response_model=EdgeConfig, responses={304: {"description": "Not modified"}})
@@ -119,9 +122,11 @@ async def upload_media(
     snapshot: UploadFile | None = File(None),
 ) -> dict[str, Any]:
     try:
-        msg = parse_item(json.loads(event))
-    except (ValueError, IngestRejected) as exc:
-        raise BadRequest(f"invalid event message: {exc}") from exc
+        msg = parse_message(event)
+    except ValidationError as exc:
+        raise validation_failed_from(exc, EVENT_PART_LOC) from exc
+    except (ValueError, TypeError) as exc:
+        raise ValidationFailed(EVENT_PART_NOT_JSON, details=[{"loc": list(EVENT_PART_LOC), "msg": EVENT_PART_NOT_JSON}]) from exc
     if not isinstance(msg, EventMessage):
         raise BadRequest("the event part must be an EventMessage")
     if msg.event.event_id != event_id:
@@ -137,7 +142,8 @@ async def upload_media(
     try:
         await service.upsert_event(session, edge.store, msg, effects, device_id=msg.device_id)
     except IngestRejected as exc:
-        raise Forbidden(str(exc), code="store_forbidden") from exc
+        log.warning("media upload rejected: %s", exc, extra={"event_id": str(event_id), "device_id": edge.device.device_id})
+        raise Forbidden(MEDIA_UPLOAD_REJECTED, code=STORE_FORBIDDEN) from exc
     ev = await session.get(Event, event_id)
     assert ev is not None
     when = ev.triggered_at

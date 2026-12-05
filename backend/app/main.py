@@ -19,10 +19,18 @@ from . import __version__
 from .config import Settings, get_settings
 from .context import AppContext, build_context
 from .errors import install_error_handlers
-from .logging import setup_logging
+from .logging import SERVICE_API, configure_logging
+from .request_context import REQUEST_ID_HEADER, RequestContextMiddleware, route_template
 from .services.bus import Bus, BusMessage
 
 log = logging.getLogger(__name__)
+
+INFRA_PATHS = ("/health", "/healthz", "/readyz", "/metrics")
+
+
+def quiet_routes(prefix: str) -> frozenset[str]:
+    """Probe and scrape routes, logged at debug level by the request middleware."""
+    return frozenset((*INFRA_PATHS, *(f"{prefix}{path}" for path in INFRA_PATHS)))
 
 
 async def _on_state(ctx: AppContext, msg: BusMessage) -> None:
@@ -85,14 +93,17 @@ def create_app(settings: Settings | None = None, *, bus: Bus | None = None, cont
     problems = settings.production_problems()
     if problems:
         raise RuntimeError("refusing to start: " + "; ".join(problems))
-    setup_logging(settings.log_level, settings.log_json)
+    configure_logging(settings, SERVICE_API)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ctx = context or await build_context(settings, bus=bus)
         app.state.ctx = ctx
         await start_context(ctx, run_workers=settings.run_workers_in_api)
-        log.info("API started (env=%s, auth=%s, analytics=%s)", settings.env, settings.auth_mode, settings.analytics_backend)
+        log.info(
+            "API started",
+            extra={"auth_mode": settings.auth_mode, "analytics": settings.analytics_backend, "workers_in_api": settings.run_workers_in_api},
+        )
         try:
             yield
         finally:
@@ -110,29 +121,32 @@ def create_app(settings: Settings | None = None, *, bus: Bus | None = None, cont
     )
     app.state.settings = settings
     install_error_handlers(app)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["ETag", "Content-Range", "Content-Disposition", "Retry-After"],
-    )
+    # Middleware added later wraps the earlier ones: CORS (outermost, so error responses carry CORS
+    # headers too) -> metrics -> request context (request id, access line, 500 envelope) -> routes.
+    app.add_middleware(RequestContextMiddleware, quiet_routes=quiet_routes(prefix))
 
     @app.middleware("http")
     async def _metrics(request: Request, call_next: Any) -> Response:
         started = time.perf_counter()
         response: Response = await call_next(request)
-        route = request.scope.get("route")
-        path = getattr(route, "path", None) or "unmatched"
+        path = route_template(request.scope)
         try:
             from .metrics import HTTP_LATENCY, HTTP_REQUESTS
 
             HTTP_REQUESTS.labels(method=request.method, route=path, status=str(response.status_code)).inc()
             HTTP_LATENCY.labels(method=request.method, route=path).observe(time.perf_counter() - started)
         except Exception:  # pragma: no cover
-            pass
+            log.debug("HTTP metrics update failed", exc_info=True)
         return response
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["ETag", "Content-Range", "Content-Disposition", "Retry-After", REQUEST_ID_HEADER],
+    )
 
     from .api import admin, analytics, auth, cameras, edge, events, health, infra, org, realtime, reports, rules, zones
 
@@ -161,12 +175,19 @@ def create_app(settings: Settings | None = None, *, bus: Bus | None = None, cont
                 "auth": "query parameter ?token=<access token>; optional ?locale=id|en",
                 "client_messages": [{"type": "subscribe", "store_ids": ["<uuid>"]}, {"type": "ping"}],
                 "server_messages": ["subscribed", "pong", "notification", "event", "dashboard", "camera_status", "error"],
+                "server_error": {"type": "error", "code": "invalid_json|unknown_message_type", "message": "string"},
                 "close_codes": {"4401": "unauthenticated / token expired", "4403": "forbidden"},
             },
             f"{prefix}/live/{{camera_id}}": {
                 "auth": "query parameter ?token=<access token> (live.view on the camera's store)",
                 "client_messages": [{"type": "settings", "fps": 5, "width": 960}],
-                "server_text": {"type": "status", "state": "connecting|live|edge_offline|camera_offline|error", "message": "string|null"},
+                "server_text": {
+                    "type": "status",
+                    "state": "connecting|live|edge_offline|camera_offline|error",
+                    "message": "string|null",
+                    "code": "edge_unavailable|edge_timeout|edge_error|camera_offline|unknown_camera|live_limit|internal_error|null",
+                },
+                "server_error": {"type": "error", "code": "not_found|forbidden|store_forbidden", "message": "string", "sent": "before closing with 4404 / 4403"},
                 "server_binary": "[uint32 big-endian N][N bytes UTF-8 JSON LiveFrameMeta][JPEG bytes]",
                 "close_codes": {"4401": "unauthenticated / token expired", "4403": "forbidden", "4404": "camera not found"},
             },

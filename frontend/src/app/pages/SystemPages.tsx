@@ -6,6 +6,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { buttonClass, Button } from '@/components/ui/Button';
 import { ErrorState, LockedState, Spinner } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
+import { isServiceUnavailableError } from '@/lib/errors';
+import { ServiceUnavailableNotice } from './ServiceUnavailableNotice';
 
 export function FullScreenMessage({ children }: { children: ReactNode }) {
   return (
@@ -48,6 +50,13 @@ export function RedirectingScreen() {
 export function AuthErrorScreen({ kind }: { kind: 'config' | 'callback' }) {
   const { t } = useTranslation();
   const { error, retry, login, mode } = useAuth();
+  if (kind === 'config' && isServiceUnavailableError(error)) {
+    return (
+      <FullScreenMessage>
+        <ServiceUnavailableNotice error={error} onRetry={retry} />
+      </FullScreenMessage>
+    );
+  }
   return (
     <FullScreenMessage>
       <ErrorState error={error} title={kind === 'config' ? t('auth.configError') : t('auth.callbackError')} onRetry={kind === 'config' ? retry : undefined} />

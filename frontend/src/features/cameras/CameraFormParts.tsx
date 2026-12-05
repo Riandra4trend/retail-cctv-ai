@@ -15,6 +15,36 @@ import { aspectOf, formatFps, formatResolution } from './cameraFormat';
 import { NAME_MAX_LENGTH, type CameraSettings, type SettingsErrors } from './cameraSettings';
 import type { ProbeStatus } from './hooks';
 
+export function CameraNameField({
+  value,
+  onChange,
+  error,
+  disabled,
+  hint,
+  className,
+}: {
+  value: string;
+  onChange: (name: string) => void;
+  error?: string;
+  disabled?: boolean;
+  hint?: string;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Field label={t('cameras.form.name')} required error={error} hint={hint} className={className}>
+      <Input
+        value={value}
+        maxLength={NAME_MAX_LENGTH + 20}
+        autoComplete="off"
+        placeholder={t('cameras.form.namePlaceholder')}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </Field>
+  );
+}
+
 export function CameraSettingsFields({
   value,
   onChange,
@@ -23,6 +53,7 @@ export function CameraSettingsFields({
   errors,
   disabled,
   floorHint,
+  showName = true,
 }: {
   value: CameraSettings;
   onChange: (next: CameraSettings) => void;
@@ -31,21 +62,16 @@ export function CameraSettingsFields({
   errors: SettingsErrors;
   disabled?: boolean;
   floorHint?: string;
+  /** False when the dialog renders `CameraNameField` elsewhere. */
+  showName?: boolean;
 }) {
   const { t } = useTranslation();
   const set = <K extends keyof CameraSettings>(key: K, v: CameraSettings[K]) => onChange({ ...value, [key]: v });
   return (
     <div className="form-grid">
-      <Field label={t('cameras.form.name')} required error={errors.name} className="span-2">
-        <Input
-          value={value.name}
-          maxLength={NAME_MAX_LENGTH + 20}
-          autoComplete="off"
-          placeholder={t('cameras.form.namePlaceholder')}
-          disabled={disabled}
-          onChange={(e) => set('name', e.target.value)}
-        />
-      </Field>
+      {showName ? (
+        <CameraNameField value={value.name} onChange={(name) => set('name', name)} error={errors.name} disabled={disabled} className="span-2" />
+      ) : null}
       <Field label={t('cameras.form.floor')} hint={floorHint ?? (floors.length === 0 && !floorsLoading ? t('cameras.form.noFloorsHint') : undefined)}>
         <Select value={value.floorId} disabled={disabled || floorsLoading} onChange={(e) => set('floorId', e.target.value)}>
           <option value="">{t('cameras.form.noFloor')}</option>

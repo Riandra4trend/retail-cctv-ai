@@ -1,8 +1,9 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 import { SkeletonBlock } from '@/components/ui/Feedback';
 import { useEscapeKey } from '@/lib/hooks';
+import { useStackedTableLabels } from '@/lib/stackedTables';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -11,6 +12,8 @@ export function AppShell() {
   const { t } = useTranslation();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useStackedTableLabels(mainRef);
 
   useEffect(() => setDrawerOpen(false), [location.pathname]);
   useEscapeKey(drawerOpen, () => {
@@ -32,7 +35,7 @@ export function AppShell() {
       ) : null}
       <div className="main">
         <TopBar onOpenMenu={() => setDrawerOpen(true)} />
-        <main id="main-content" className="content" tabIndex={-1}>
+        <main ref={mainRef} id="main-content" className="content" tabIndex={-1}>
           <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<PageFallback />}>
               <Outlet />

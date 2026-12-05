@@ -14,8 +14,17 @@ import { useNavigate } from 'react-router-dom';
 import { devLogin as apiDevLogin, getAuthConfig } from '@/api/auth';
 import { setAuthBridge } from '@/api/client';
 import type { AuthConfig } from '@/api/types';
+import { logger } from '@/lib/logger';
 import { readStorage, STORAGE_KEYS, writeStorage } from '@/lib/storage';
 import { OIDC_CALLBACK_PATH } from './oidcPaths';
+
+/** Logs an auth step that failed and returns `fallback`, so failures that are handled are still visible. */
+function logAuthFailure<T>(event: string, fallback: T): (error: unknown) => T {
+  return (error: unknown) => {
+    logger.warn(event, { error });
+    return fallback;
+  };
+}
 
 export type AuthStatus = 'loading' | 'config_error' | 'dev_login' | 'redirecting' | 'callback_error' | 'authenticated';
 
@@ -99,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     redirectingRef.current = true;
     setStatus('redirecting');
     void um.signinRedirect({ state: { returnTo: returnPath() } }).catch((e: unknown) => {
+      logger.error('auth_redirect_failed', { error: e });
       redirectingRef.current = false;
       setError(e);
       setStatus('config_error');
@@ -130,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               applyUser(user);
               return currentToken;
             })
-            .catch(() => null)
+            .catch(logAuthFailure('auth_silent_renew_failed', null))
             .finally(() => {
               renewRef.current = null;
             });
@@ -178,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         um = await getUserManager(config);
       } catch (e) {
+        logger.error('auth_oidc_setup_failed', { error: e });
         if (!cancelled) {
           setError(e);
           setStatus('config_error');
@@ -189,7 +200,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const onLoaded = (user: User) => applyUser(user);
       const onUnloaded = () => applyUser(null);
       const onExpired = () => {
-        void um.signinSilent().then(applyUser).catch(() => applyUser(null));
+        void um.signinSilent().then(applyUser).catch((e: unknown) => {
+          logger.warn('auth_silent_renew_failed', { error: e });
+          applyUser(null);
+        });
       };
       um.events.addUserLoaded(onLoaded);
       um.events.addUserUnloaded(onUnloaded);
@@ -210,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus('authenticated');
           navigateRef.current(target, { replace: true });
         } catch (e) {
+          logger.warn('auth_callback_failed', { error: e });
           if (!cancelled) {
             setError(e);
             setStatus('callback_error');
@@ -218,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const user = await um.getUser().catch(() => null);
+      const user = await um.getUser().catch(logAuthFailure('auth_user_load_failed', null));
       if (cancelled) return;
       if (user && !user.expired) {
         applyUser(user);
@@ -226,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (user?.refresh_token) {
-        const renewed = await um.signinSilent().catch(() => null);
+        const renewed = await um.signinSilent().catch(logAuthFailure('auth_silent_renew_failed', null));
         if (cancelled) return;
         if (renewed && !renewed.expired) {
           applyUser(renewed);
@@ -260,8 +275,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       qc.clear();
       try {
         await umRef.current.signoutRedirect();
-      } catch {
-        await umRef.current.removeUser().catch(() => undefined);
+      } catch (e) {
+        logger.warn('auth_signout_redirect_failed', { error: e });
+        await umRef.current.removeUser().catch(logAuthFailure('auth_user_remove_failed', undefined));
         window.location.assign('/');
       }
       return;

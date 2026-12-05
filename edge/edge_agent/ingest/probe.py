@@ -24,6 +24,8 @@ from .source import file_url_to_path, fourcc_to_str, open_capture
 
 log = logging.getLogger(__name__)
 
+PROBE_FAILED = "The probe failed on the edge box. Check the URL and that the camera is reachable, then try again."
+
 
 def jpeg_b64(image: np.ndarray, width: int = 640, quality: int = 75) -> str:
     h, w = image.shape[:2]
@@ -89,9 +91,9 @@ def _worker(url: str, snapshot_width: int, out: _Outcome) -> None:
             )
         finally:
             cap.release()
-    except Exception as exc:  # never leak a traceback (or credentials) to the UI
-        log.warning("probe failed for %s: %s", mask_url(url), exc)
-        out.result = ProbeResult(ok=False, error=f"Probe failed: {mask_url(str(exc))[:200]}")
+    except Exception:  # never leak a traceback, an exception message or credentials to the UI
+        log.warning("probe failed for %s", mask_url(url), exc_info=True)
+        out.result = ProbeResult(ok=False, error=PROBE_FAILED)
     finally:
         out.done.set()
 
@@ -107,4 +109,4 @@ def probe_stream(url: str, timeout: float = 8.0, snapshot_width: int = 640) -> P
     th.start()
     if not out.done.wait(timeout):
         return ProbeResult(ok=False, error=f"Timed out after {timeout:.0f} s: the camera did not answer. Check the address, port and network.")
-    return out.result or ProbeResult(ok=False, error="Probe failed")
+    return out.result or ProbeResult(ok=False, error=PROBE_FAILED)

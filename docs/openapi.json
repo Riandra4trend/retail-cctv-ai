@@ -3,7 +3,7 @@
   "info": {
     "title": "Retail CCTV AI - Cloud API",
     "description": "Store & Workforce Vision (PRD 1) backend. See docs/api.md for the binding contract.",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/api/v1/auth/config": {
@@ -5801,6 +5801,32 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "infra"
+        ],
+        "summary": "Health",
+        "description": "Liveness plus the version of this build (root ``package.json``, else ``APP_VERSION``).",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
                 }
               }
             }
@@ -18032,6 +18058,11 @@
         "camera_status",
         "error"
       ],
+      "server_error": {
+        "type": "error",
+        "code": "invalid_json|unknown_message_type",
+        "message": "string"
+      },
       "close_codes": {
         "4401": "unauthenticated / token expired",
         "4403": "forbidden"
@@ -18049,7 +18080,14 @@
       "server_text": {
         "type": "status",
         "state": "connecting|live|edge_offline|camera_offline|error",
-        "message": "string|null"
+        "message": "string|null",
+        "code": "edge_unavailable|edge_timeout|edge_error|camera_offline|unknown_camera|live_limit|internal_error|null"
+      },
+      "server_error": {
+        "type": "error",
+        "code": "not_found|forbidden|store_forbidden",
+        "message": "string",
+        "sent": "before closing with 4404 / 4403"
       },
       "server_binary": "[uint32 big-endian N][N bytes UTF-8 JSON LiveFrameMeta][JPEG bytes]",
       "close_codes": {

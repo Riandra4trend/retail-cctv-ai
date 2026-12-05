@@ -4,7 +4,10 @@ import {
   buildChatRequestMessages,
   failedLastQuestion,
   isAwaitingAnswer,
+  loadConversation,
   MAX_CONTEXT_CHARS,
+  parseAnswer,
+  saveConversation,
   trimChatHistory,
   type ChatEntry,
 } from './chatHistory';
@@ -91,5 +94,38 @@ describe('conversation status helpers', () => {
     expect(failedLastQuestion(failed)?.id).toBe('1');
     expect(failedLastQuestion(sending)).toBeNull();
     expect(failedLastQuestion([])).toBeNull();
+  });
+});
+
+describe('parseAnswer', () => {
+  it('splits paragraphs and bullet lists', () => {
+    const text = 'Antrean kemarin:\n• Kasir: 9 dtk\n• Bar: 12 dtk\n\nOkupansi puncak 50 orang.';
+    expect(parseAnswer(text)).toEqual([
+      { kind: 'p', text: 'Antrean kemarin:' },
+      { kind: 'ul', items: ['Kasir: 9 dtk', 'Bar: 12 dtk'] },
+      { kind: 'p', text: 'Okupansi puncak 50 orang.' },
+    ]);
+  });
+  it('keeps single line breaks inside a paragraph and accepts numbered lists', () => {
+    expect(parseAnswer('a\r\nb\n1. one\n2) two')).toEqual([
+      { kind: 'p', text: 'a\nb' },
+      { kind: 'ul', items: ['one', 'two'] },
+    ]);
+  });
+});
+
+describe('conversation persistence', () => {
+  const at = '2026-10-05T03:00:00Z';
+  it('keeps answered turns only and restores them per store', () => {
+    const entries: ChatEntry[] = [
+      { id: '1', role: 'user', content: 'q1', at, status: 'sent' },
+      { id: '2', role: 'assistant', content: 'a1', at, toolCalls: [], source: 'fallback', model: null },
+      { id: '3', role: 'user', content: 'q2', at, status: 'failed', error: new Error('x') },
+    ];
+    saveConversation('store-a', entries);
+    expect(loadConversation('store-a').map((e) => e.id)).toEqual(['1', '2']);
+    expect(loadConversation('store-b')).toEqual([]);
+    saveConversation('store-a', []);
+    expect(loadConversation('store-a')).toEqual([]);
   });
 });

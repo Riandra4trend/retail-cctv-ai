@@ -12,9 +12,12 @@ from sqlalchemy import event
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
+from cctv_contracts.log_throttle import ThrottledLogger
+
 from .config import Settings
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 
 class Database:
@@ -56,7 +59,7 @@ class Database:
                 await conn.execute(text("SELECT 1"))
             return True
         except Exception:  # pragma: no cover - depends on infrastructure
-            log.warning("database ping failed", exc_info=True)
+            _throttled_logger.warning("database ping failed", exc_info=True)
             return False
 
     async def dispose(self) -> None:
@@ -65,7 +68,8 @@ class Database:
 
 def _create_engine(url: str, settings: Settings) -> AsyncEngine:
     parsed = make_url(url)
-    kwargs: dict[str, Any] = {"echo": settings.db_echo, "future": True}
+    # hide_parameters: bound values (e-mails, names, tokens) never reach exception text or logs.
+    kwargs: dict[str, Any] = {"echo": settings.db_echo, "future": True, "hide_parameters": True}
     if parsed.get_backend_name() == "sqlite":
         database = parsed.database
         if database and database != ":memory:":

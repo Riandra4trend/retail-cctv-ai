@@ -281,7 +281,7 @@ const cancelFrame = (id: number): void => {
 /**
  * Draws one tile's canvas. It keeps only the most recent decoded frame (closing the previous one
  * as soon as a newer frame replaces it, and the last one on dispose) so resizes, full screen and
- * overlay toggles redraw instantly — also for a stalled stream — without ever holding a backlog.
+ * overlay toggles redraw instantly (also for a stalled stream) without ever holding a backlog.
  */
 export class LiveCanvasRenderer {
   private readonly ctx: CanvasRenderingContext2D | null;

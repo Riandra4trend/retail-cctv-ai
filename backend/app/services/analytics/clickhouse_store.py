@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from cctv_contracts.log_throttle import ThrottledLogger
 from cctv_contracts.messages import ActivitySegment, HeatmapGrid, LineCrossing, MetricPoint, TableSession, ZoneVisit
 from cctv_contracts.schedule import validate_timezone
 
@@ -34,6 +35,7 @@ from .base import (
 from .clickhouse_ddl import ddl_statements
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 _TZ_RE = re.compile(r"^[A-Za-z0-9_+\-/]{1,64}$")
 
@@ -144,6 +146,7 @@ class ClickHouseAnalyticsStore:
         try:
             return bool(await self.client.ping())
         except Exception:  # pragma: no cover - infrastructure
+            _throttled_logger.warning("ClickHouse ping failed", exc_info=True)
             return False
 
     def _t(self, table: str) -> str:

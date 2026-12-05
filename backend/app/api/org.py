@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import logging
 import uuid
 from typing import Any
 
@@ -12,7 +13,16 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.permissions import Perm
-from app.errors import BadRequest, Conflict, Duplicate, NotFound, PayloadTooLarge, validation_failed_from
+from app.errors import (
+    BadRequest,
+    Conflict,
+    Duplicate,
+    NotFound,
+    PayloadTooLarge,
+    ValidationFailed,
+    validation_failed_from,
+)
+from app.messages import UNKNOWN_EDGE_SETTING
 from app.models import Camera, EdgeDevice, Floor, Organization, Region, Store, utcnow
 from app.schemas.auth import OrganizationOut
 from app.schemas.org import (
@@ -30,16 +40,35 @@ from app.schemas.org import (
     StoreUpdate,
 )
 from app.services import audit, edge_tokens
-from app.services.org_settings import OrgSettingsModel, feature_flags, validate_edge_overrides
+from app.services.org_settings import (
+    OrgSettingsModel,
+    UnknownEdgeSettings,
+    feature_flags,
+    validate_edge_overrides,
+)
 from app.services.rule_store import add_template_rules
 from app.services.views import edge_device_view, floor_view, org_view, store_views
 
 from .deps import CtxDep, PrincipalDep, SessionDep, load_store
 
+log = logging.getLogger(__name__)
 router = APIRouter(tags=["organization"])
 
+ORG_EDGE_SETTINGS_LOC = ("body", "settings", "edge_settings")
+STORE_EDGE_SETTINGS_LOC = ("body", "edge_settings")
 CONFIG_FIELDS = {"name", "timezone", "opening_hours", "capacity", "occupancy_mode", "day_reset_time", "staff_roles", "edge_settings"}
 PLAN_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+
+
+def _checked_edge_settings(overrides: dict[str, Any], loc: tuple[str, ...]) -> dict[str, Any]:
+    """Validated edge setting overrides, or a 422 whose details point at each bad key."""
+    try:
+        return validate_edge_overrides(overrides)
+    except UnknownEdgeSettings as exc:
+        details = [{"loc": [*loc, key], "msg": UNKNOWN_EDGE_SETTING} for key in exc.keys]
+        raise ValidationFailed(UNKNOWN_EDGE_SETTING, details=details) from exc
+    except ValidationError as exc:
+        raise validation_failed_from(exc, loc) from exc
 
 
 async def _org(session: SessionDep, principal: PrincipalDep) -> Organization:
@@ -82,10 +111,7 @@ async def patch_org(body: OrgPatch, request: Request, ctx: CtxDep, session: Sess
             raise validation_failed_from(exc, ("body", "settings")) from exc
         new_settings = {**current, **validated}
         if edge_overrides is not None:
-            try:
-                new_settings["edge_settings"] = validate_edge_overrides(edge_overrides)
-            except (ValueError, ValidationError) as exc:
-                raise BadRequest(f"invalid edge settings: {exc}") from exc
+            new_settings["edge_settings"] = _checked_edge_settings(edge_overrides, ORG_EDGE_SETTINGS_LOC)
             notify_edges = True
         if flags is not None:
             known = feature_flags(None)
@@ -186,10 +212,7 @@ def _store_values(data: dict[str, Any]) -> dict[str, Any]:
     if "opening_hours" in out and out["opening_hours"] is not None:
         out["opening_hours"] = [dict(w) for w in out["opening_hours"]]
     if "edge_settings" in out and out["edge_settings"] is not None:
-        try:
-            out["edge_settings"] = validate_edge_overrides(out["edge_settings"])
-        except (ValueError, ValidationError) as exc:
-            raise BadRequest(f"invalid edge settings: {exc}") from exc
+        out["edge_settings"] = _checked_edge_settings(out["edge_settings"], STORE_EDGE_SETTINGS_LOC)
     return out
 
 
@@ -370,7 +393,7 @@ async def upload_plan(floor_id: uuid.UUID, ctx: CtxDep, session: SessionDep, pri
         try:
             await ctx.storage.delete(old_key)
         except Exception:
-            pass
+            log.warning("could not delete the replaced floor plan", exc_info=True, extra={"floor_id": str(floor.id)})
     return floor_view(floor, plan_url(ctx, floor, principal.id))
 
 

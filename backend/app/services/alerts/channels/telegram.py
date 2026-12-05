@@ -1,14 +1,28 @@
-"""Telegram Bot API ``sendMessage`` (HTML). Never attaches clips: only a deep link to the app."""
+"""Telegram Bot API ``sendMessage`` (HTML). Never attaches clips: only a deep link to the app.
+
+Telegram's own error text is logged; deliveries and the channel test only carry fixed reasons.
+"""
 
 from __future__ import annotations
 
 import html
+import logging
 
 import httpx
 
 from app.config import Settings
 
 from .base import AlertMessage, SendResult
+
+log = logging.getLogger(__name__)
+
+KNOWN_ERRORS = (
+    ("chat not found", "chat not found: check the chat id and that the bot was added to the chat"),
+    ("blocked by the user", "the bot was blocked by the recipient"),
+    ("not a member", "the bot is not a member of this chat"),
+    ("kicked", "the bot was removed from this chat"),
+    ("unauthorized", "the bot token was rejected"),
+)
 
 _SEVERITY_ICON = {"critical": "\U0001f534", "high": "\U0001f7e0", "medium": "\U0001f7e1", "low": "⚪"}
 
@@ -54,10 +68,17 @@ class TelegramSender:
             data = {}
         if resp.status_code == 200 and data.get("ok", True):
             return SendResult.success()
-        description = str(data.get("description") or f"HTTP {resp.status_code}")[:300]
+        description = str(data.get("description") or "")[:300]
+        log.warning("telegram send failed", extra={"status": resp.status_code, "provider_error": description})
         if resp.status_code == 429:
             retry_after = (data.get("parameters") or {}).get("retry_after")
-            return SendResult.transient(f"telegram rate limited: {description}", float(retry_after) if retry_after else None)
+            return SendResult.transient(f"telegram rate limited (HTTP {resp.status_code})", float(retry_after) if retry_after else None)
         if resp.status_code >= 500:
-            return SendResult.transient(f"telegram error: {description}")
-        return SendResult.permanent(f"telegram rejected the message: {description}")
+            return SendResult.transient(f"telegram error (HTTP {resp.status_code})")
+        return SendResult.permanent(f"telegram rejected the message: {known_reason(resp.status_code, description)}")
+
+
+def known_reason(status: int, description: str) -> str:
+    """A fixed reason for Telegram's error text; the text itself is never stored or returned."""
+    lowered = description.lower()
+    return next((reason for needle, reason in KNOWN_ERRORS if needle in lowered), f"HTTP {status}")

@@ -22,7 +22,7 @@ import { EventStatusBadge, SeverityBadge } from '@/components/status';
 import { buttonClass } from '@/components/ui/Button';
 import { Banner, EmptyState, ErrorState, SkeletonBlock, SkeletonTable } from '@/components/ui/Feedback';
 import { Card, Legend, Meter, PageHeader } from '@/components/ui/Layout';
-import { formatNumber, formatPercent, formatRelativeTime } from '@/lib/format';
+import { formatNumber, formatPercent, formatRelativeTime, NOT_SET } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { SERIES } from '@/lib/palette';
 import { useRealtime, useRealtimeEvents } from '@/realtime/RealtimeProvider';
@@ -123,7 +123,7 @@ export default function DashboardPage() {
 
         <DashboardKpis data={data} storeId={storeId} canViewEvents={canViewEvents} />
 
-        <div className="grid-2">
+        <div className="grid-2 grid-2--wide">
           <ZonesCard zones={data.zones} />
           <TrafficCard rows={trafficRows(data.traffic_last_hours, lang, timezone)} />
         </div>
@@ -166,7 +166,7 @@ function ZonesCard({ zones }: { zones: DashboardZone[] }) {
                   <td className="num">{formatNumber(z.customers, lang)}</td>
                   <td style={{ minWidth: 120 }}>
                     {z.pct === null ? (
-                      <span className="faint">—</span>
+                      <span className="faint">{NOT_SET}</span>
                     ) : (
                       <div className="stack-sm" style={{ gap: 4 }}>
                         <span className="text-xs nums">

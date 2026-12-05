@@ -13,7 +13,7 @@ import signal
 from typing import TYPE_CHECKING, Any
 
 from app.config import get_settings
-from app.logging import setup_logging
+from app.logging import SERVICE_WORKER, configure_logging
 
 from . import jobs
 from .ingest_consumer import IngestConsumer
@@ -91,7 +91,7 @@ async def amain() -> None:
     from app.main import start_context, stop_context
 
     settings = get_settings()
-    setup_logging(settings.log_level, settings.log_json)
+    configure_logging(settings, SERVICE_WORKER)
     problems = settings.production_problems()
     if problems:
         raise SystemExit("refusing to start: " + "; ".join(problems))

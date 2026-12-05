@@ -98,12 +98,21 @@ def feature_flags(raw_org_settings: dict[str, Any] | None) -> dict[str, bool]:
     return flags
 
 
+class UnknownEdgeSettings(ValueError):
+    def __init__(self, keys: list[str]) -> None:
+        super().__init__(f"unknown edge settings: {', '.join(keys)}")
+        self.keys = keys
+
+
 def validate_edge_overrides(overrides: dict[str, Any]) -> dict[str, Any]:
-    """Keep only known EdgeSettings keys and validate the values (raises ValueError)."""
+    """Keep only known EdgeSettings keys and validate the values.
+
+    Raises :class:`UnknownEdgeSettings` for unknown keys and ``pydantic.ValidationError`` for bad values.
+    """
     known = set(EdgeSettings.model_fields)
     unknown = sorted(set(overrides) - known)
     if unknown:
-        raise ValueError(f"unknown edge settings: {', '.join(unknown)}")
+        raise UnknownEdgeSettings(unknown)
     EdgeSettings.model_validate(overrides)  # raises on bad values
     return dict(overrides)
 

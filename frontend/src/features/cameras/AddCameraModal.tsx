@@ -1,12 +1,16 @@
 /**
- * "Add camera" dialog (CV-FR-01): either a stream URL typed by hand, or ONVIF discovery through
- * the store's edge box. Both paths can test the stream (resolution / fps / codec / snapshot)
- * before creating; creating without a successful test is allowed after a warning.
+ * "Add camera" dialog (CV-FR-01), a guided flow:
  *
- * Credentials typed for ONVIF devices are URL-encoded into the RTSP URL and only ever shown
- * masked. They are never logged.
+ * 1. choose the source: CCTV / IP camera (brand presets incl. NVR/DVR channels, ONVIF discovery
+ *    through the store's edge box, or a typed URL), a phone camera (HTTP camera app on the Wi-Fi,
+ *    or pushing to the store's MediaMTX), a video file on the edge box, or any custom URL;
+ * 2. fill in the few fields of that source; the stream URL is built from them;
+ * 3. optionally test the stream (resolution / fps / codec / snapshot) and create the camera.
+ *    Creating without a successful test is allowed after a warning.
+ *
+ * Credentials are URL-encoded into the stream URL and only ever shown masked. They are never logged.
  */
-import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useCreateCamera, useDiscoverCameras } from '@/api/cameras';
@@ -15,18 +19,46 @@ import type { DiscoverRequest, UUID } from '@/api/types';
 import { Badge } from '@/components/status';
 import { Button } from '@/components/ui/Button';
 import { Banner, EmptyState, InlineError } from '@/components/ui/Feedback';
-import { Field, Input, SegmentedControl } from '@/components/ui/Form';
+import { Field, Input } from '@/components/ui/Form';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { ANALYSIS_FPS, DISCOVER_TIMEOUT, type DiscoveredCamera } from '@/contracts';
 import { suggestedDeviceName } from './cameraFormat';
-import { CameraSettingsFields, ProbeResultView, RequestErrorBanner } from './CameraFormParts';
+import { CameraNameField, CameraSettingsFields, ProbeResultView, RequestErrorBanner } from './CameraFormParts';
+import {
+  buildCctvUrl,
+  buildFileUrl,
+  buildPhoneAppUrl,
+  CCTV_PRESETS,
+  cctvPreset,
+  MEDIA_SERVER,
+  mediaPathFromName,
+  mediaServerUrls,
+  PHONE_APPS,
+} from './cameraPresets';
 import { DEFAULT_CAMERA_SETTINGS, parseFps, settingsErrors, streamUrlError, type CameraSettings } from './cameraSettings';
+import {
+  BrandSelect,
+  CctvPresetFields,
+  FileFields,
+  isCctvBrand,
+  PhoneAppFieldsView,
+  PhoneMethodPicker,
+  PhoneTips,
+  PushFieldsView,
+  SourceBar,
+  SourcePicker,
+  UrlPreview,
+  type CameraSource,
+  type CctvChoice,
+  type CctvFields,
+  type PhoneAppFields,
+  type PhoneMethod,
+  type PushFields,
+} from './CameraSourceForms';
 import { useStreamProbe, type ProbeStatus } from './hooks';
 import { injectCredentials, maskStreamUrl } from './streamUrl';
-
-type Method = 'manual' | 'onvif';
 
 export function AddCameraModal({ open, storeId, onClose }: { open: boolean; storeId: UUID; onClose: () => void }) {
   // Mounted only while open so every opening starts from a clean form.
@@ -38,6 +70,10 @@ function parseTimeout(value: string): number | null {
   return value.trim() !== '' && Number.isFinite(n) && n >= DISCOVER_TIMEOUT.min && n <= DISCOVER_TIMEOUT.max ? n : null;
 }
 
+const DEFAULT_BRAND = CCTV_PRESETS[0]!;
+const BRAND_USERNAMES = new Set(CCTV_PRESETS.map((p) => p.defaultUsername).filter(Boolean));
+const APP_PORTS = new Set(Object.values(PHONE_APPS).map((a) => String(a.defaultPort)));
+
 function AddCameraDialog({ storeId, onClose }: { storeId: UUID; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -48,34 +84,100 @@ function AddCameraDialog({ storeId, onClose }: { storeId: UUID; onClose: () => v
   const discover = useDiscoverCameras();
   const probe = useStreamProbe(storeId);
 
-  const [method, setMethod] = useState<Method>('manual');
+  const [source, setSource] = useState<CameraSource | null>(null);
   const [settings, setSettings] = useState<CameraSettings>(DEFAULT_CAMERA_SETTINGS);
+  const [submitted, setSubmitted] = useState(false);
+  // CCTV brand presets
+  const [cctvChoice, setCctvChoice] = useState<CctvChoice>(DEFAULT_BRAND.id);
+  const [cctv, setCctv] = useState<CctvFields>({
+    host: '',
+    port: String(DEFAULT_BRAND.defaultPort),
+    username: DEFAULT_BRAND.defaultUsername,
+    password: '',
+    channel: '1',
+    stream: 'sub',
+  });
+  // Phone
+  const [phoneMethod, setPhoneMethod] = useState<PhoneMethod>('ipwebcam');
+  const [phoneApp, setPhoneApp] = useState<PhoneAppFields>({ host: '', port: String(PHONE_APPS.ipwebcam.defaultPort), username: '', password: '' });
+  const [push, setPush] = useState<PushFields>(() => ({
+    path: '',
+    pathTouched: false,
+    // The phone must reach this computer by its Wi-Fi address; `localhost` is flagged in the form.
+    publishHost: window.location.hostname,
+    edgeHost: MEDIA_SERVER.edgeHost,
+  }));
+  // Video file and custom URL
+  const [fileName, setFileName] = useState('');
   const [manualUrl, setManualUrl] = useState('');
+  // ONVIF discovery
   const [timeoutText, setTimeoutText] = useState(String(DISCOVER_TIMEOUT.default));
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [deviceAddress, setDeviceAddress] = useState<string | null>(null);
   const [profileUrl, setProfileUrl] = useState<string | null>(null);
   const [autoName, setAutoName] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+
+  // Moving between the source picker and the form: focus the new step's heading.
+  const pickerHeading = useRef<HTMLHeadingElement>(null);
+  const sourceHeading = useRef<HTMLHeadingElement>(null);
+  const stepChanged = useRef(false);
+  useEffect(() => {
+    if (!stepChanged.current) return;
+    stepChanged.current = false;
+    (source ? sourceHeading : pickerHeading).current?.focus();
+  }, [source]);
+  const goTo = (next: CameraSource | null) => {
+    stepChanged.current = true;
+    setSource(next);
+  };
 
   const devices = discover.data ?? [];
   const device = devices.find((d) => d.address === deviceAddress) ?? null;
-  const streamUrl = method === 'manual' ? manualUrl.trim() : profileUrl ? injectCredentials(profileUrl, username, password) : '';
+  const usesManual = source === 'custom' || (source === 'cctv' && cctvChoice === 'custom');
+  const usesOnvif = source === 'cctv' && cctvChoice === 'onvif';
+  const pushPath = push.pathTouched ? push.path : mediaPathFromName(settings.name);
+  const pushUrls = mediaServerUrls({ publishHost: push.publishHost, edgeHost: push.edgeHost, path: pushPath });
+
+  let streamUrl = '';
+  if (usesManual) streamUrl = manualUrl.trim();
+  else if (usesOnvif) streamUrl = profileUrl ? injectCredentials(profileUrl, username, password) : '';
+  else if (source === 'cctv' && isCctvBrand(cctvChoice)) streamUrl = buildCctvUrl({ ...cctv, brand: cctvChoice });
+  else if (source === 'phone') streamUrl = phoneMethod === 'push' ? (pushUrls?.edgeUrl ?? '') : buildPhoneAppUrl({ ...phoneApp, app: phoneMethod });
+  else if (source === 'file') streamUrl = buildFileUrl(fileName);
   const probeStatus = probe.statusFor(streamUrl);
 
   const errors = settingsErrors(settings, t);
-  const urlIssue =
-    method === 'manual'
-      ? streamUrlError(manualUrl, t)
-      : !device
-        ? t('cameras.discovery.pickDeviceError')
-        : !profileUrl
-          ? t('cameras.discovery.pickProfileError')
-          : streamUrlError(streamUrl, t);
+  let urlIssue: string | undefined;
+  if (!source) urlIssue = t('cameraSources.errors.pickSource');
+  else if (usesManual) urlIssue = streamUrlError(manualUrl, t);
+  else if (usesOnvif)
+    urlIssue = !device ? t('cameras.discovery.pickDeviceError') : !profileUrl ? t('cameras.discovery.pickProfileError') : streamUrlError(streamUrl, t);
+  // Built URLs: the fields show what is missing.
+  else urlIssue = streamUrl ? streamUrlError(streamUrl, t) : t('cameraSources.errors.incomplete');
   const valid = !errors.name && !errors.analysisFps && !urlIssue;
   const timeoutValue = parseTimeout(timeoutText);
   const showManualUrlError = submitted || (manualUrl.trim() !== '' && streamUrlError(manualUrl, t) !== undefined);
+
+  const changeBrand = (next: CctvChoice) => {
+    if (isCctvBrand(next)) {
+      const preset = cctvPreset(next);
+      setCctv((c) => ({
+        ...c,
+        // Keep what the user typed; replace values that only came from the previous brand.
+        port: c.port.trim() === '' || CCTV_PRESETS.some((p) => String(p.defaultPort) === c.port.trim()) ? String(preset.defaultPort) : c.port,
+        username: c.username.trim() === '' || BRAND_USERNAMES.has(c.username.trim()) ? preset.defaultUsername : c.username,
+      }));
+    }
+    setCctvChoice(next);
+  };
+
+  const changePhoneMethod = (next: PhoneMethod) => {
+    if (next !== 'push') {
+      setPhoneApp((p) => ({ ...p, port: p.port.trim() === '' || APP_PORTS.has(p.port.trim()) ? String(PHONE_APPS[next].defaultPort) : p.port }));
+    }
+    setPhoneMethod(next);
+  };
 
   const runDiscovery = () => {
     if (timeoutValue === null || discover.isPending) return;
@@ -118,6 +220,7 @@ function AddCameraDialog({ storeId, onClose }: { storeId: UUID; onClose: () => v
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
+    if (!source) return;
     setSubmitted(true);
     if (!valid || create.isPending) return;
     create.mutate(
@@ -129,7 +232,7 @@ function AddCameraDialog({ storeId, onClose }: { storeId: UUID; onClose: () => v
         enabled: settings.enabled,
         analysis_fps: parseFps(settings.analysisFps) ?? ANALYSIS_FPS.default,
         ptz: settings.ptz,
-        ...(method === 'onvif' && device ? { onvif_xaddr: device.xaddr } : {}),
+        ...(usesOnvif && device ? { onvif_xaddr: device.xaddr } : {}),
       },
       {
         onSuccess: (camera) => {
@@ -149,6 +252,99 @@ function AddCameraDialog({ storeId, onClose }: { storeId: UUID; onClose: () => v
       {t('cameras.probe.test')}
     </Button>
   );
+  const builtUrlPreview = streamUrl ? (
+    <UrlPreview label={t('cameraSources.url')} url={streamUrl}>
+      {testButton}
+    </UrlPreview>
+  ) : null;
+
+  let sourceFields: ReactNode = null;
+  if (usesManual) {
+    sourceFields = (
+      <div className="stack-sm">
+        <Field
+          label={t('cameras.form.streamUrl')}
+          required
+          hint={t('cameras.form.streamUrlHint')}
+          error={showManualUrlError ? urlIssue : undefined}
+        >
+          <Input
+            value={manualUrl}
+            inputMode="url"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="rtsp://192.168.1.20:554/stream1"
+            onChange={(e) => setManualUrl(e.target.value)}
+          />
+        </Field>
+        <span className="text-xs muted">{t('cameraSources.custom.examples')}</span>
+        <div className="row-wrap">{testButton}</div>
+      </div>
+    );
+  } else if (usesOnvif) {
+    sourceFields = (
+      <OnvifSection
+        timeoutText={timeoutText}
+        onTimeoutChange={setTimeoutText}
+        timeoutValid={timeoutValue !== null}
+        username={username}
+        onUsernameChange={setUsername}
+        password={password}
+        onPasswordChange={setPassword}
+        onKeyDown={onDiscoveryKeyDown}
+        onSearch={runDiscovery}
+        searching={discover.isPending}
+        searched={discover.isSuccess}
+        error={discover.isError ? discover.error : null}
+        devices={devices}
+        device={device}
+        onSelectDevice={selectDevice}
+        profileUrl={profileUrl}
+        onSelectProfile={setProfileUrl}
+        finalUrl={streamUrl}
+        onUseManual={() => setCctvChoice('custom')}
+        submitted={submitted}
+        urlIssue={urlIssue}
+        testButton={device && profileUrl ? testButton : null}
+      />
+    );
+  } else if (source === 'cctv' && isCctvBrand(cctvChoice)) {
+    sourceFields = (
+      <>
+        <CctvPresetFields brand={cctvChoice} value={cctv} onChange={setCctv} showErrors={submitted} />
+        {builtUrlPreview}
+      </>
+    );
+  } else if (source === 'phone') {
+    sourceFields = (
+      <>
+        {phoneMethod === 'push' ? (
+          <PushFieldsView
+            value={push}
+            path={pushPath}
+            onChange={setPush}
+            urls={pushUrls}
+            showErrors={submitted}
+            testButton={testButton}
+          />
+        ) : (
+          <>
+            <PhoneAppFieldsView app={phoneMethod} value={phoneApp} onChange={setPhoneApp} showErrors={submitted} />
+            {builtUrlPreview}
+          </>
+        )}
+        <PhoneTips />
+      </>
+    );
+  } else if (source === 'file') {
+    sourceFields = (
+      <>
+        <FileFields value={fileName} onChange={setFileName} showErrors={submitted} />
+        {builtUrlPreview}
+      </>
+    );
+  }
 
   return (
     <Modal
@@ -162,81 +358,44 @@ function AddCameraDialog({ storeId, onClose }: { storeId: UUID; onClose: () => v
           <Button onClick={onClose} disabled={create.isPending}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" type="submit" form={formId} icon="plus" loading={create.isPending}>
-            {t('cameras.add.submit')}
-          </Button>
+          {source ? (
+            <Button variant="primary" type="submit" form={formId} icon="plus" loading={create.isPending}>
+              {t('cameras.add.submit')}
+            </Button>
+          ) : null}
         </>
       }
     >
-      <form id={formId} className="stack" onSubmit={submit} noValidate>
-        <SegmentedControl<Method>
-          label={t('cameras.add.methodLabel')}
-          value={method}
-          onChange={setMethod}
-          options={[
-            { value: 'manual', label: t('cameras.add.methodManual'), icon: <Icon name="link" size={15} /> },
-            { value: 'onvif', label: t('cameras.add.methodOnvif'), icon: <Icon name="search" size={15} /> },
-          ]}
-        />
-
-        {method === 'manual' ? (
-          <div className="stack-sm">
-            <Field
-              label={t('cameras.form.streamUrl')}
-              required
-              hint={t('cameras.form.streamUrlHint')}
-              error={showManualUrlError ? urlIssue : undefined}
-            >
-              <Input
-                value={manualUrl}
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="rtsp://192.168.1.20:554/stream1"
-                onChange={(e) => setManualUrl(e.target.value)}
-              />
-            </Field>
-            <div className="row-wrap">{testButton}</div>
-          </div>
+      <form id={formId} className="stack cameras-add" onSubmit={submit} noValidate>
+        {source === null ? (
+          <SourcePicker onPick={goTo} headingRef={pickerHeading} />
         ) : (
-          <OnvifSection
-            timeoutText={timeoutText}
-            onTimeoutChange={setTimeoutText}
-            timeoutValid={timeoutValue !== null}
-            username={username}
-            onUsernameChange={setUsername}
-            password={password}
-            onPasswordChange={setPassword}
-            onKeyDown={onDiscoveryKeyDown}
-            onSearch={runDiscovery}
-            searching={discover.isPending}
-            searched={discover.isSuccess}
-            error={discover.isError ? discover.error : null}
-            devices={devices}
-            device={device}
-            onSelectDevice={selectDevice}
-            profileUrl={profileUrl}
-            onSelectProfile={setProfileUrl}
-            finalUrl={streamUrl}
-            onUseManual={() => setMethod('manual')}
-            submitted={submitted}
-            urlIssue={urlIssue}
-            testButton={device && profileUrl ? testButton : null}
-          />
+          <>
+            <SourceBar source={source} onChange={() => goTo(null)} headingRef={sourceHeading} />
+            <CameraNameField
+              value={settings.name}
+              onChange={(name) => setSettings((s) => ({ ...s, name }))}
+              error={submitted ? errors.name : undefined}
+            />
+            {source === 'cctv' ? <BrandSelect value={cctvChoice} onChange={changeBrand} /> : null}
+            {source === 'phone' ? <PhoneMethodPicker value={phoneMethod} onChange={changePhoneMethod} /> : null}
+            {sourceFields}
+
+            <ProbeResultView status={probeStatus} result={probe.result} error={probe.error} onRetry={() => probe.run(streamUrl)} />
+
+            <CameraSettingsFields
+              value={settings}
+              onChange={setSettings}
+              floors={floorsQ.data ?? []}
+              floorsLoading={floorsQ.isLoading}
+              errors={submitted ? errors : {}}
+              showName={false}
+            />
+
+            {!urlIssue ? <UntestedWarning status={probeStatus} /> : null}
+            <InlineError error={create.error} />
+          </>
         )}
-
-        <ProbeResultView status={probeStatus} result={probe.result} error={probe.error} onRetry={() => probe.run(streamUrl)} />
-
-        <CameraSettingsFields
-          value={settings}
-          onChange={setSettings}
-          floors={floorsQ.data ?? []}
-          floorsLoading={floorsQ.isLoading}
-          errors={submitted ? errors : {}}
-        />
-
-        {!urlIssue ? <UntestedWarning status={probeStatus} /> : null}
-        <InlineError error={create.error} />
       </form>
     </Modal>
   );

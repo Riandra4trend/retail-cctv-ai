@@ -327,6 +327,21 @@ hr {
   gap: var(--sp-3);
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
+/* Two columns only on wide screens (content that needs room, e.g. a table next to a chart). */
+@media (max-width: 1199px) {
+  .grid-2.grid-2--wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Grid items may shrink below their content (wide tables then scroll inside their wrapper
+   instead of widening the page). */
+.grid-2 > *,
+.grid-3 > *,
+.grid-4 > *,
+.grid-auto > *,
+.grid-auto-sm > * {
+  min-width: 0;
+}
 
 @media (max-width: 1100px) {
   .grid-4 {

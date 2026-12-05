@@ -21,8 +21,11 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
       <div className="topbar__spacer" />
       <RealtimeIndicator />
       <div className="topbar__actions">
-        <LanguageMenu />
-        <ThemeMenu />
+        {/* On phones language and theme move into the user menu so the store name fits. */}
+        <span className="hide-sm topbar__group">
+          <LanguageMenu />
+          <ThemeMenu />
+        </span>
         <NotificationBell />
         <UserMenu />
       </div>
@@ -166,6 +169,7 @@ function UserMenu() {
             <MenuItem icon={<Icon name="user" size={16} />} onSelect={() => (setProfileOpen(true), close())}>
               {t('shell.profile')}
             </MenuItem>
+            <CompactPreferences onDone={close} />
             <MenuItem icon={<Icon name="logout" size={16} />} onSelect={() => (close(), void logout())}>
               {t('shell.logout')}
             </MenuItem>
@@ -174,5 +178,35 @@ function UserMenu() {
       </Popover>
       <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
     </>
+  );
+}
+
+/** Language and theme inside the user menu on phones (the top bar buttons are hidden there). */
+function CompactPreferences({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const { lang, setLang } = useLanguage();
+  const { preference, setPreference } = useTheme();
+  const themes: { value: ThemePreference; label: string }[] = [
+    { value: 'light', label: t('shell.themeLight') },
+    { value: 'dark', label: t('shell.themeDark') },
+    { value: 'system', label: t('shell.themeSystem') },
+  ];
+  return (
+    <div className="show-sm">
+      <div className="menu__sep" />
+      <div className="menu__label">{t('shell.language')}</div>
+      <MenuItem checked={lang === 'id'} icon={<Icon name="globe" size={16} />} onSelect={() => (setLang('id'), onDone())}>
+        {t('shell.languageId')}
+      </MenuItem>
+      <MenuItem checked={lang === 'en'} icon={<Icon name="globe" size={16} />} onSelect={() => (setLang('en'), onDone())}>
+        {t('shell.languageEn')}
+      </MenuItem>
+      <div className="menu__label">{t('shell.theme')}</div>
+      {themes.map((o) => (
+        <MenuItem key={o.value} checked={preference === o.value} icon={<Icon name={THEME_ICONS[o.value]} size={16} />} onSelect={() => (setPreference(o.value), onDone())}>
+          {o.label}
+        </MenuItem>
+      ))}
+    </div>
   );
 }

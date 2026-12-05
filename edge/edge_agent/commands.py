@@ -1,8 +1,9 @@
 """Cloud -> edge commands over NATS request/reply (``cctv.cmd.<store_id>``).
 
 Every request is an :class:`~cctv_contracts.commands.EdgeCommand`; every reply is a
-:class:`~cctv_contracts.commands.CommandReply` (``ok=false`` with a message for invalid payloads or
-failures – the edge never leaves a request unanswered).
+:class:`~cctv_contracts.commands.CommandReply`. The edge never leaves a request unanswered: a failure
+is ``ok=false`` with a stable :class:`~cctv_contracts.commands.CommandErrorCode` in ``code`` and a
+short, scrubbed technical ``error`` for the cloud's logs. Exception messages stay in the local log.
 
 * ``ping`` – identity, version, uptime and config version.
 * ``config_changed`` – triggers an immediate config refresh.
@@ -29,6 +30,7 @@ from uuid import UUID
 import cv2
 from cctv_contracts.commands import (
     CameraRefPayload,
+    CommandErrorCode,
     CommandReply,
     CommandType,
     ConfigChangedPayload,
@@ -48,11 +50,14 @@ from . import __version__
 from .clock import to_datetime
 from .ingest.onvif import discover
 from .ingest.probe import probe_stream
+from .logging import scrub
 
 log = logging.getLogger(__name__)
 
 SNAPSHOT_MAX_AGE = 10.0
 CALL_TIMEOUT = 5.0
+NO_REQUEST_ID = UUID(int=0)
+MAX_ERROR_CHARS = 300
 
 
 def _validation_message(exc: ValidationError) -> str:
@@ -61,6 +66,10 @@ def _validation_message(exc: ValidationError) -> str:
     loc = ".".join(str(p) for p in first.get("loc", ()))
     msg = first.get("msg", "invalid payload")
     return f"invalid payload: {loc + ': ' if loc else ''}{msg}"
+
+
+def failure(request_id: UUID, code: CommandErrorCode, detail: str) -> CommandReply:
+    return CommandReply(request_id=request_id, ok=False, code=code, error=scrub(detail)[:MAX_ERROR_CHARS])
 
 
 class CommandHandler:
@@ -84,8 +93,8 @@ class CommandHandler:
         try:
             raw = json.loads(data)
         except (ValueError, TypeError):
-            return CommandReply(request_id=UUID(int=0), ok=False, error="request is not valid JSON").model_dump_json().encode()
-        rid = UUID(int=0)
+            return failure(NO_REQUEST_ID, CommandErrorCode.INVALID_JSON, "request is not valid JSON").model_dump_json().encode()
+        rid = NO_REQUEST_ID
         if isinstance(raw, dict) and raw.get("request_id"):
             try:
                 rid = UUID(str(raw["request_id"]))
@@ -94,7 +103,7 @@ class CommandHandler:
         try:
             cmd = EdgeCommand.model_validate(raw)
         except ValidationError as exc:
-            return CommandReply(request_id=rid, ok=False, error=_validation_message(exc)).model_dump_json().encode()
+            return failure(rid, CommandErrorCode.INVALID_PAYLOAD, _validation_message(exc)).model_dump_json().encode()
         reply = await self.handle(cmd)
         return reply.model_dump_json().encode()
 
@@ -107,7 +116,7 @@ class CommandHandler:
                 reply = await self.handle_raw(msg.data)
             except Exception:
                 log.exception("command handling crashed")
-                reply = CommandReply(request_id=UUID(int=0), ok=False, error="internal error").model_dump_json().encode()
+                reply = failure(NO_REQUEST_ID, CommandErrorCode.INTERNAL_ERROR, "command handling crashed").model_dump_json().encode()
             if msg.reply:
                 try:
                     await msg.respond(reply)
@@ -131,19 +140,19 @@ class CommandHandler:
             CommandType.RESET_CAMERA_REFERENCE: self._reset_reference,
         }.get(cmd.type)
         if handler is None:
-            return CommandReply(request_id=cmd.request_id, ok=False, error=f"unsupported command {cmd.type}")
+            return failure(cmd.request_id, CommandErrorCode.UNSUPPORTED_COMMAND, f"unsupported command {cmd.type}")
         try:
             data = await handler(cmd.payload)
             return CommandReply(request_id=cmd.request_id, ok=True, data=data)
         except ValidationError as exc:
-            return CommandReply(request_id=cmd.request_id, ok=False, error=_validation_message(exc))
+            return failure(cmd.request_id, CommandErrorCode.INVALID_PAYLOAD, _validation_message(exc))
         except CommandError as exc:
-            return CommandReply(request_id=cmd.request_id, ok=False, error=str(exc))
+            return failure(cmd.request_id, exc.code, str(exc))
         except TimeoutError:
-            return CommandReply(request_id=cmd.request_id, ok=False, error="timed out")
+            return failure(cmd.request_id, CommandErrorCode.TIMEOUT, "timed out")
         except Exception as exc:
             log.exception("command %s failed", cmd.type)
-            return CommandReply(request_id=cmd.request_id, ok=False, error=f"{type(exc).__name__}: {exc}"[:300])
+            return failure(cmd.request_id, CommandErrorCode.INTERNAL_ERROR, f"{type(exc).__name__} (details in the edge log)")
 
     # ------------------------------------------------------------------ helpers
 
@@ -154,7 +163,7 @@ class CommandHandler:
     def _require_camera(self, camera_id: UUID) -> Any:
         cam = self.runtime.cameras.get(camera_id)
         if cam is None:
-            raise CommandError(f"unknown camera {camera_id}")
+            raise CommandError(CommandErrorCode.UNKNOWN_CAMERA, f"unknown camera {camera_id}")
         return cam
 
     # ------------------------------------------------------------------ commands
@@ -183,7 +192,7 @@ class CommandHandler:
         now = self.runtime.clock.time()
         ok, err = self.runtime.live.start(p.camera_id, max_fps=p.max_fps, width=p.width, ttl=p.ttl_seconds, now=now)
         if not ok:
-            raise CommandError(err or "live view unavailable")
+            raise CommandError(CommandErrorCode.LIVE_LIMIT, err or "live view unavailable")
         return {"camera_id": str(p.camera_id), "expires_in": p.ttl_seconds}
 
     async def _live_stop(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -206,14 +215,14 @@ class CommandHandler:
         latest = self.runtime.latest_frame(p.camera_id)
         now = self.runtime.clock.time()
         if latest is None or now - latest.ts > SNAPSHOT_MAX_AGE:
-            raise CommandError("no frame from this camera in the last 10 s (camera offline?)")
+            raise CommandError(CommandErrorCode.CAMERA_OFFLINE, "no frame from this camera in the last 10 s (camera offline?)")
         img = latest.image if p.apply_masks or latest.raw is None else latest.raw
         h, w = img.shape[:2]
         if w > p.width:
             img = cv2.resize(img, (p.width, max(1, int(round(h * p.width / w)))), interpolation=cv2.INTER_AREA)
         ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
         if not ok:
-            raise CommandError("snapshot encoding failed")
+            raise CommandError(CommandErrorCode.SNAPSHOT_FAILED, "snapshot encoding failed")
         res = SnapshotResult(
             camera_id=p.camera_id,
             taken_at=to_datetime(latest.ts),
@@ -236,4 +245,8 @@ class CommandHandler:
 
 
 class CommandError(Exception):
-    """A command failed for a reason the user should see."""
+    """A command failed for a known reason: ``code`` for the cloud, the message for its logs."""
+
+    def __init__(self, code: CommandErrorCode, detail: str) -> None:
+        super().__init__(detail)
+        self.code = code

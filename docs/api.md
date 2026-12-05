@@ -10,24 +10,41 @@ defined there.
 ## 0. Conventions
 
 - Base path `/api/v1`. JSON bodies use UTF-8.
-- **Auth**: `Authorization: Bearer <access token>`. Browsers' WebSockets pass `?token=<access token>`.
+- **Auth**: `Authorization: Bearer <access token>`. Browsers' WebSockets pass `?token=<access token>`; the API,
+  nginx and the Cloudflare Worker log paths without their query string, so that token is not written to their logs.
   Edge devices use `Authorization: Bearer <edge device token>` on `/edge/*` only.
 - **Locale**: `Accept-Language: id` or `en` (default `id`). It sets the language of server-generated
   text: titles, rule descriptions, notifications, summaries, chat.
 - **Errors**: every non-2xx response has the body
-  `{ "error": { "code": string, "message": string, "details": any | null } }`.
-  | Status | code (examples) |
+  `{ "error": { "code": string, "message": string, "details": any | null, "request_id": string | null } }`,
+  and the `X-Request-ID` response header carries the same id. Clients branch on and localize `code`, which is
+  stable; `message` is a short English sentence for a client that does not know the code. Neither contains
+  exception text, provider responses, SQL, stack traces, environment variable names or internal URLs. A request
+  may send its own `X-Request-ID` (1 to 128 characters from `A-Z a-z 0-9 . _ : -`), which the API keeps;
+  otherwise it uses Cloudflare's `cf-ray` or a new id. The id is on every server log line of that request.
+  | Status | code |
   | --- | --- |
   | 400 | `bad_request`, `invalid_geometry`, `invalid_calibration` |
   | 401 | `unauthenticated`, `token_expired` |
   | 403 | `forbidden`, `individual_reports_disabled`, `store_forbidden` |
   | 404 | `not_found` |
+  | 405 | `method_not_allowed` |
+  | 406 | `not_acceptable` |
   | 409 | `invalid_transition`, `conflict`, `duplicate` |
   | 413 | `payload_too_large` |
+  | 415 | `unsupported_media_type` |
+  | 416 | `range_not_satisfiable` (a media `Range` outside the file) |
   | 422 | `validation_error` (`details`: `[{ loc: (string|number)[], msg: string }]`) |
   | 429 | `rate_limited` |
-  | 503 | `edge_unavailable` (store's edge box is offline), `llm_unavailable` |
+  | 500 | `internal_error` (the cause is logged under the request id and never returned) |
+  | 502 | `edge_error` (the store's edge box answered with an error; `message` says what to do) |
+  | 503 | `edge_unavailable` (store's edge box is offline), `llm_unavailable`, `auth_unavailable` (the identity provider cannot be reached), `service_unavailable` (`/readyz` with the failed checks in `details`) |
   | 504 | `edge_timeout` |
+
+  Any other status uses the code `error`. When no envelope arrives, the web app assigns one of three codes itself:
+  `network_error` (no response: offline, or the server cannot be reached), `service_unavailable` for a proxy or
+  Cloudflare error page (5xx or 52x without the envelope), and `invalid_response` for a body that is not the
+  expected JSON (for example an HTML page with status 200)
 - **Pagination** (events, audit logs, notifications, dataset): `?limit=<1..200, default 50>&cursor=<opaque>`.
   Responses are `Page<T> = { items: T[]; next_cursor: string | null }`. Other lists return plain arrays.
 - **Time ranges**: `from`, `to` (ISODate). The default is the last 24 h and the maximum span is 400 days.
@@ -307,13 +324,17 @@ interface Notification { id: UUID; event_id: UUID | null; store_id: UUID | null;
 | POST | `/tracks/label` | events.manage | `{ store_id; camera_id; track_id; role: "employee" \| "customer"; event_id?: UUID }` | `{ applied_on_edge: boolean; dataset_item_id: UUID }` |
 
 Event titles are built from the metric label, the duration or value, and the zone or camera name. For
-example: `"Using phone 3 min — Bar"` / `"Menggunakan ponsel 3 mnt — Bar"`.
+example: `"Using phone 3 min · Bar"` / `"Menggunakan ponsel 3 mnt · Bar"`.
 
 ## 8. Live view (CV-FR-90) and dashboard (CV-FR-91)
 
 **WebSocket `/live/{camera_id}?token=`** (live.view, audited `live.view` once per session)
 - Server → client **binary** message per frame: `[uint32 big-endian N][N bytes UTF-8 JSON LiveFrameMeta][JPEG bytes]`.
-- Server → client **text** status: `{ "type": "status", "state": "connecting" | "live" | "edge_offline" | "camera_offline" | "error", "message": string | null }`.
+- Server → client **text** status: `{ "type": "status", "state": "connecting" | "live" | "edge_offline" | "camera_offline" | "error", "message": string | null, "code": string | null }`.
+  `code` is stable (`edge_unavailable`, `edge_timeout`, `camera_offline`, `unknown_camera`, `live_limit`,
+  `internal_error`, ...) and `message` is fixed text for it; what the edge box answered is only logged
+- Refused connections get `{ "type": "error", "code": "not_found" | "forbidden" | "store_forbidden", "message": string }`
+  before the close code (4404 or 4403); an invalid or expired token closes with 4401
 - Client → server text: `{ "type": "settings", "fps"?: number, "width"?: number }`.
 - The server renews `live_start` every 10 s while connected and stops on disconnect.
 
@@ -338,6 +359,7 @@ interface StoreDashboard {
 **WebSocket `/ws?token=`** (realtime)
 - Client → server: `{ "type": "subscribe", "store_ids": UUID[] }`, `{ "type": "ping" }`.
 - Server → client: `{ "type": "notification", "data": Notification }`, `{ "type": "event", "data": Event }` (created or updated, subscribed stores only), `{ "type": "dashboard", "store_id": UUID, "data": StoreDashboard }` (every 5 s for subscribed stores), `{ "type": "camera_status", "data": { camera_id, store_id, status, health_flags, last_frame_at } }`, `{ "type": "pong" }`.
+- Server → client errors: `{ "type": "error", "code": "invalid_json" | "unknown_message_type", "message": string }`
 
 ## 9. Analytics (CV-FR-50..64, 73)
 

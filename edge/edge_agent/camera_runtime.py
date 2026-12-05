@@ -23,6 +23,7 @@ from uuid import UUID
 import numpy as np
 from cctv_contracts.config import CameraConfig, EdgeSettings, ZoneConfig
 from cctv_contracts.enums import ActivityState, PersonRole, ZoneType
+from cctv_contracts.log_throttle import ThrottledLogger
 
 from .analytics.lines import LineCounter
 from .analytics.zones import ZoneEngine
@@ -50,6 +51,7 @@ if TYPE_CHECKING:
     from .runtime import Runtime
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
 
 _APPEARANCE = ColorHistogramEmbedder(parts=2)  # clothing colours for the tracker's appearance gate
 SPEED_EMA = 0.5
@@ -364,7 +366,7 @@ class CameraRuntime:
         try:
             self.ring.append(t, frame.image, persons_list, heads)
         except ValueError as exc:
-            log.warning("ring buffer append failed: %s", exc)
+            _throttled_logger.warning("ring buffer append failed: %s", exc, key=f"ring:{self.cfg.id}", extra={"camera_id": str(self.cfg.id)})
         overlay = [
             {
                 "track_id": tid,

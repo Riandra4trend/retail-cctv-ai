@@ -12,14 +12,29 @@ from typing import Any
 from pydantic import ValidationError
 
 from cctv_contracts.commands import CommandReply, CommandType, EdgeCommand, SnapshotPayload, SnapshotResult
+from cctv_contracts.log_throttle import ThrottledLogger
 from cctv_contracts.subjects import command_subject
 
 from app.config import Settings
 from app.errors import EdgeError, EdgeTimeout, EdgeUnavailable
+from app.messages import EDGE_INVALID_REPLY, EDGE_INVALID_SNAPSHOT, edge_failure_message
 
 from .bus import Bus, BusTimeout, BusUnavailable
 
 log = logging.getLogger(__name__)
+_throttled_logger = ThrottledLogger(log)
+
+EDGE_CODE_DETAIL = "edge_code"
+
+
+def edge_failure(store_id: uuid.UUID, ctype: CommandType, reply: CommandReply) -> EdgeError:
+    """A 502 with fixed, user-facing text; the edge's own (technical) error text is only logged."""
+    log.warning(
+        "edge command %s failed",
+        ctype.value,
+        extra={"store_id": str(store_id), "edge_code": reply.code, "edge_error": reply.error},
+    )
+    return EdgeError(edge_failure_message(reply.code), details={EDGE_CODE_DETAIL: reply.code})
 
 
 class EdgeCommandClient:
@@ -49,7 +64,14 @@ class EdgeCommandClient:
         try:
             reply = CommandReply.model_validate_json(raw)
         except ValidationError as exc:
-            raise EdgeError("the edge box sent an invalid reply") from exc
+            _throttled_logger.warning(
+                "invalid %s reply from the edge box",
+                ctype.value,
+                key=f"invalid-reply:{store_id}:{ctype.value}",
+                exc_info=True,
+                extra={"store_id": str(store_id)},
+            )
+            raise EdgeError(EDGE_INVALID_REPLY) from exc
         return reply
 
     async def call(
@@ -58,7 +80,7 @@ class EdgeCommandClient:
         """Send a command and return ``data``; a negative reply raises 502 ``edge_error``."""
         reply = await self.send(store_id, ctype, payload, timeout)
         if not reply.ok:
-            raise EdgeError(reply.error or f"the edge box rejected the {ctype.value} command")
+            raise edge_failure(store_id, ctype, reply)
         return reply.data
 
     async def snapshot(self, store_id: uuid.UUID, camera_id: uuid.UUID, *, width: int, masked: bool) -> tuple[bytes, SnapshotResult]:
@@ -73,7 +95,8 @@ class EdgeCommandClient:
             result = SnapshotResult.model_validate(data)
             jpeg = base64.b64decode(result.jpeg_b64, validate=True)
         except (ValidationError, binascii.Error, ValueError) as exc:
-            raise EdgeError("the edge box sent an invalid snapshot") from exc
+            log.warning("invalid snapshot from the edge box", exc_info=True, extra={"store_id": str(store_id), "camera_id": str(camera_id)})
+            raise EdgeError(EDGE_INVALID_SNAPSHOT) from exc
         self._snapshots[key] = (now, jpeg, result)
         # Bound the cache.
         if len(self._snapshots) > 256:

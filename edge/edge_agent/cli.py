@@ -209,7 +209,7 @@ async def run_agent(settings: Settings, stop: asyncio.Event | None = None) -> in
     ]
     if sync is not None:
         tasks.append(asyncio.create_task(sync.run(stop), name="config-sync"))
-    log.info("edge agent started", extra={"version": __version__, "device_id": settings.device_id, "transport": transport.name})
+    log.info("edge agent started", extra={"device_id": settings.device_id, "transport": transport.name})
     try:
         await stop.wait()
     except asyncio.CancelledError:
@@ -246,7 +246,7 @@ async def run_agent(settings: Settings, stop: asyncio.Event | None = None) -> in
 
 def cmd_run(args: argparse.Namespace) -> int:
     settings = load_settings()
-    setup_logging(settings.log_level, json_output=True)
+    setup_logging(settings.logging_level, json_output=True, env=settings.env)
     register_secret(*settings.secrets())
     try:
         return asyncio.run(run_agent(settings))

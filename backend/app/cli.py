@@ -16,7 +16,7 @@ import uuid
 from pathlib import Path
 
 from app.config import BACKEND_ROOT, get_settings
-from app.logging import setup_logging
+from app.logging import SERVICE_CLI, configure_logging
 
 
 async def _with_context(fn, *, needs_bus: bool = False):  # type: ignore[no-untyped-def]
@@ -107,7 +107,7 @@ def cmd_migrate(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
-    setup_logging(settings.log_level, settings.log_json)
+    configure_logging(settings, SERVICE_CLI)
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="CCTV backend utilities")
     sub = parser.add_subparsers(dest="command", required=True)
 

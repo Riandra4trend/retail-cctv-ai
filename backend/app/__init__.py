@@ -1,3 +1,5 @@
 """Cloud backend for the retail/cafe CCTV AI product."""
 
-__version__ = "0.1.0"
+from cctv_contracts.version import app_version
+
+__version__ = app_version()

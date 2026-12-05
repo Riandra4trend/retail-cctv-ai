@@ -29,6 +29,20 @@ class CommandType(StrEnum):
     RESET_CAMERA_REFERENCE = "reset_camera_reference"  # accept the current view as reference
 
 
+class CommandErrorCode(StrEnum):
+    """Why a command failed (``CommandReply.code``). The cloud turns the code into user-facing text."""
+
+    INVALID_JSON = "invalid_json"
+    INVALID_PAYLOAD = "invalid_payload"
+    UNSUPPORTED_COMMAND = "unsupported_command"
+    UNKNOWN_CAMERA = "unknown_camera"
+    CAMERA_OFFLINE = "camera_offline"
+    LIVE_LIMIT = "live_limit"
+    SNAPSHOT_FAILED = "snapshot_failed"
+    TIMEOUT = "timeout"
+    INTERNAL_ERROR = "internal_error"
+
+
 class EdgeCommand(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -39,10 +53,17 @@ class EdgeCommand(BaseModel):
 
 
 class CommandReply(BaseModel):
+    """A failed command (``ok=false``) carries a :class:`CommandErrorCode` value in ``code`` and a
+    technical, already scrubbed ``error`` for the cloud's logs; ``error`` is never shown to users.
+    ``code`` stays a plain string so a newer agent's code never fails an older cloud's parsing, and
+    agents older than the field send no code at all.
+    """
+
     model_config = ConfigDict(extra="ignore")
 
     request_id: UUID
     ok: bool
+    code: str | None = None
     error: str | None = None
     data: dict[str, Any] = Field(default_factory=dict)
 

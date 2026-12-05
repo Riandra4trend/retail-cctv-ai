@@ -245,7 +245,7 @@ function RuleEditor({
                       <option key={m.key} value={m.key} disabled={!available}>
                         {metricLabel(m, lang)}
                         {m.priority !== 'P0' ? ` (${m.priority})` : ''}
-                        {available ? '' : ` — ${t('rules.editor.notAvailable')}`}
+                        {available ? '' : `, ${t('rules.editor.notAvailable')}`}
                       </option>
                     ))}
                   </Select>

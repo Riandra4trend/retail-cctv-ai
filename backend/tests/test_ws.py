@@ -84,7 +84,9 @@ def test_ws_subscribe_notifications_events_dashboard(tc: tuple[TestClient, FakeB
         assert note["event_id"] == str(eid) and event["id"] == str(eid)
         assert event["title"].startswith("Using phone")  # the user's locale (en)
         ws.send_text("not json")
-        assert json.loads(ws.receive_text())["type"] == "error"
+        assert json.loads(ws.receive_text()) == {"type": "error", "code": "invalid_json", "message": "the message is not valid JSON"}
+        ws.send_text(json.dumps({"type": "dance"}))
+        assert json.loads(ws.receive_text())["code"] == "unknown_message_type"
     # Events of other stores never reach this client.
     assert all(json.loads(p.data).get("store_id") in (None, str(world.store_a)) for p in bus.published if p.subject == "cctv.app.events" and json.loads(p.data)["type"] == "event")
 
@@ -110,7 +112,8 @@ def test_live_edge_offline_status(tc: tuple[TestClient, FakeBus, Any]) -> None:
     token = _token(client, world.users["manager_a"])
     with client.websocket_connect(f"/api/v1/live/{cam_id}?token={token}") as ws:
         got = _receive_until(ws, lambda m, _: m.get("state") == "edge_offline")
-    assert got[0] == {"type": "status", "state": "connecting", "message": None}
+    assert got[0] == {"type": "status", "state": "connecting", "message": None, "code": None}
+    assert got[-1]["code"] == "edge_unavailable" and got[-1]["message"]
 
 
 def test_live_relays_binary_frames_and_stops(tc: tuple[TestClient, FakeBus, Any]) -> None:
@@ -133,7 +136,7 @@ def test_live_relays_binary_frames_and_stops(tc: tuple[TestClient, FakeBus, Any]
         assert _wait(lambda: any(d["type"] == "live_start" and d["payload"]["width"] == 640 for d in bus.commands()))
         client.portal.call(bus.publish, live_subject(world.store_a, cam_id), jpeg, {LIVE_META_HEADER: json.dumps(meta)})
         status = json.loads(ws.receive_text())
-        assert status == {"type": "status", "state": "live", "message": None}
+        assert status == {"type": "status", "state": "live", "message": None, "code": None}
         frame = ws.receive_bytes()
         (n,) = struct.unpack(">I", frame[:4])
         assert json.loads(frame[4 : 4 + n]) == meta and frame[4 + n :] == jpeg
@@ -152,9 +155,10 @@ def test_live_permission_denied(tc: tuple[TestClient, FakeBus, Any]) -> None:
     cam_id, _ = _live_setup(client, world)
     for email, code in ((world.users["analyst"], 4403), (world.users["manager_b"], 4403)):
         with client.websocket_connect(f"/api/v1/live/{cam_id}?token={_token(client, email)}") as ws:
-            assert json.loads(ws.receive_text())["state"] == "error"
+            err = json.loads(ws.receive_text())
+            assert err["type"] == "error" and err["code"] in ("forbidden", "store_forbidden") and err["message"]
             with pytest.raises(WebSocketDisconnect) as exc:
                 ws.receive_text()
             assert exc.value.code == code
     with client.websocket_connect(f"/api/v1/live/{uuid.uuid4()}?token={_token(client, world.users['owner'])}") as ws:
-        assert json.loads(ws.receive_text())["state"] == "error"
+        assert json.loads(ws.receive_text()) == {"type": "error", "code": "not_found", "message": "camera not found"}

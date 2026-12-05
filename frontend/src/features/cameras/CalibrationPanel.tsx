@@ -21,7 +21,7 @@ import { Card, DescriptionList } from '@/components/ui/Layout';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import type { Point } from '@/contracts';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, NOT_SET } from '@/lib/format';
 import { estimateHomography, invertHomography, projectFloorGrid, type Matrix3 } from '@/lib/homography';
 import {
   calibrationStep,
@@ -298,7 +298,7 @@ function CalibrationEditor({ camera, floor, canManage }: { camera: Camera; floor
                         ))}
                         <td className="num">
                           {err === null ? (
-                            '—'
+                            NOT_SET
                           ) : (
                             <span className={err > ERROR_WARN_M ? 'strong' : undefined} style={{ color: err > ERROR_WARN_M ? 'var(--critical-text)' : undefined }}>
                               {err > ERROR_WARN_M ? <span className="sr-only">{t('cameras.calibration.highError')} </span> : null}

@@ -16,7 +16,7 @@ import { CameraStatusBadge, HealthFlagBadges } from '@/components/status';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, SkeletonBlock } from '@/components/ui/Feedback';
 import { Card, DescriptionList, PageHeader, Tabs, tabPanelProps } from '@/components/ui/Layout';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, NOT_SET } from '@/lib/format';
 import { CalibrationPanel } from './CalibrationPanel';
 import { CameraHealthPanel } from './CameraHealthPanel';
 import { aspectOf, floorLabel, formatFps, formatResolution } from './cameraFormat';
@@ -145,11 +145,11 @@ function Overview({ cameraId }: { cameraId: string }) {
             { label: t('cameras.fields.analysisFps'), value: `${formatFps(camera.analysis_fps_actual, lang)} / ${formatFps(camera.analysis_fps, lang)}` },
             { label: t('cameras.fields.inputFps'), value: formatFps(camera.input_fps, lang) },
             { label: t('cameras.fields.resolution'), value: formatResolution(camera.width, camera.height) },
-            { label: t('cameras.fields.codec'), value: camera.codec ?? '—' },
+            { label: t('cameras.fields.codec'), value: camera.codec ?? NOT_SET },
             { label: t('cameras.fields.lastFrame'), value: <RelativeTime value={camera.last_frame_at} storeId={camera.store_id} /> },
             { label: t('cameras.form.floor'), value: floorLabel(floors.data, camera.floor_id) ?? t('cameras.form.noFloor') },
             { label: t('cameras.form.ptz'), value: camera.ptz ? t('common.yes') : t('common.no') },
-            { label: t('cameras.detail.onvif'), value: camera.onvif_xaddr ? <span className="mono break-all text-sm">{camera.onvif_xaddr}</span> : '—' },
+            { label: t('cameras.detail.onvif'), value: camera.onvif_xaddr ? <span className="mono break-all text-sm">{camera.onvif_xaddr}</span> : NOT_SET },
             { label: t('cameras.form.overlaps'), value: overlapNames.length ? overlapNames.join(', ') : t('cameras.form.overlapsNone') },
             { label: t('cameras.health.flags'), value: camera.health_flags.length ? <HealthFlagBadges flags={camera.health_flags} /> : t('cameras.health.noFlags') },
             {

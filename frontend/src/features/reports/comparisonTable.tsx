@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ComparisonRow } from '@/api/types';
 import { useLanguage } from '@/app/language';
 import { Icon } from '@/components/ui/Icon';
-import { formatDuration, formatNumber, formatPercent, formatRatio, formatSignedPercent } from '@/lib/format';
+import { formatDuration, formatNumber, formatPercent, formatRatio, formatSignedPercent, NOT_SET } from '@/lib/format';
 import {
   COMPARISON_METRIC_KEYS,
   nextSort,
@@ -25,13 +25,13 @@ interface Column {
 const METRIC_SET = new Set<string>(COMPARISON_METRIC_KEYS);
 const isMetric = (key: ComparisonSortKey): key is ComparisonMetricKey => METRIC_SET.has(key);
 
-/** "—" for sighted users, "no data" for screen readers. */
+/** A plain hyphen for sighted users, "no data" for screen readers. */
 export function NoData() {
   const { t } = useTranslation();
   return (
     <>
       <span aria-hidden="true" className="faint">
-        —
+        {NOT_SET}
       </span>
       <span className="sr-only">{t('comparison.noData')}</span>
     </>

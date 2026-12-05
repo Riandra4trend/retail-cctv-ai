@@ -9,7 +9,9 @@ import { hasAnyPermission } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/Feedback';
 import { ToastProvider } from '@/components/ui/Toast';
+import { isServiceUnavailableError } from '@/lib/errors';
 import { RealtimeProvider } from '@/realtime/RealtimeProvider';
+import { ServiceUnavailableNotice } from './pages/ServiceUnavailableNotice';
 import { AuthErrorScreen, FullScreenMessage, LoadingScreen, NoAccessPage, RedirectingScreen } from './pages/SystemPages';
 import { createQueryClient } from './queryClient';
 import { AppRoutes } from './routes';
@@ -60,13 +62,23 @@ function AuthenticatedApp() {
 
   if (meQuery.isLoading) return <LoadingScreen />;
   if (!meQuery.data) {
+    const logoutButton = (
+      <Button variant="ghost" icon="logout" onClick={() => void logout()}>
+        {t('shell.logout')}
+      </Button>
+    );
+    if (isServiceUnavailableError(meQuery.error)) {
+      return (
+        <FullScreenMessage>
+          <ServiceUnavailableNotice error={meQuery.error} onRetry={() => void meQuery.refetch()} action={logoutButton} />
+        </FullScreenMessage>
+      );
+    }
     return (
       <FullScreenMessage>
         <ErrorState error={meQuery.error} title={t('auth.meError')} onRetry={() => void meQuery.refetch()} />
         <div className="row" style={{ justifyContent: 'center' }}>
-          <Button variant="ghost" icon="logout" onClick={() => void logout()}>
-            {t('shell.logout')}
-          </Button>
+          {logoutButton}
         </div>
       </FullScreenMessage>
     );

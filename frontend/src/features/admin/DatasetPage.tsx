@@ -17,6 +17,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { triggerDownload } from '@/lib/download';
 import { errorMessage } from '@/lib/errors';
+import { NOT_SET } from '@/lib/format';
 import { collectDatasetIds, DATASET_EXPORT_PAGE_SIZE, DATASET_FORMATS, selectionState, setMany, toggleInSet, type DatasetFormat } from './utils/dataset';
 import './admin.css';
 
@@ -170,7 +171,7 @@ export default function DatasetPage() {
                         <div className="strong">{item.label}</div>
                         {item.notes ? <div className="text-xs muted">{item.notes}</div> : null}
                       </td>
-                      <td>{item.event_id ? <Link to={`/events/${item.event_id}`}>{t('admin.dataset.openEvent')}</Link> : '—'}</td>
+                      <td>{item.event_id ? <Link to={`/events/${item.event_id}`}>{t('admin.dataset.openEvent')}</Link> : NOT_SET}</td>
                       <td className="text-sm">{storeName(item.store_id)}</td>
                       <td className="text-xs">
                         <span className="row gap-1">

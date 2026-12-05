@@ -39,7 +39,7 @@
     "done": "Done",
     "copy": "Copy",
     "copied": "Copied",
-    "copyFailed": "Could not copy — select the text and copy it manually.",
+    "copyFailed": "Could not copy. Select the text and copy it manually.",
     "download": "Download",
     "export": "Export",
     "refresh": "Refresh",
@@ -142,7 +142,7 @@
     "logout": "Sign out",
     "realtimeConnected": "Live updates on",
     "realtimeConnecting": "Connecting live updates…",
-    "realtimeOffline": "Live updates paused — retrying",
+    "realtimeOffline": "Live updates paused, retrying",
     "realtimeShortOn": "Live",
     "realtimeShortConnecting": "Connecting",
     "realtimeShortOff": "Offline"
@@ -177,7 +177,7 @@
     "sessionExpired": "Your session expired. Please sign in again.",
     "devTitle": "Development sign-in",
     "devSubtitle": "This server runs in development mode. Pick a demo user or enter an e-mail address.",
-    "devNotice": "Development mode only — never enabled in production.",
+    "devNotice": "Development mode only. Never enabled in production.",
     "emailLabel": "E-mail",
     "emailPlaceholder": "name@company.com",
     "signIn": "Sign in",
@@ -208,6 +208,11 @@
     "pageCrashed": "This page crashed",
     "pageCrashedBody": "An unexpected error occurred while showing this page.",
     "reload": "Reload page",
+    "unexpectedDetail": "An unexpected error occurred. Try again, or reload the page if it keeps happening.",
+    "offlineTitle": "You're offline",
+    "offlineDetail": "Check your internet connection. The app tries again as soon as you're back online.",
+    "unavailableTitle": "Service temporarily unavailable",
+    "reference": "Reference: {{id}}",
     "codes": {
       "network_error": "Connection problem",
       "unauthenticated": "Signed out",
@@ -221,13 +226,27 @@
       "duplicate": "Already exists",
       "payload_too_large": "File too large",
       "validation_error": "Please check the highlighted values",
-      "rate_limited": "Too many requests — please wait a moment",
+      "rate_limited": "Too many requests, please wait a moment",
+      "edge_error": "The store's edge box reported an error",
       "edge_unavailable": "The store's edge box is offline",
       "edge_timeout": "The store's edge box did not respond in time",
       "llm_unavailable": "The AI assistant is unavailable right now",
       "invalid_geometry": "Invalid shape",
       "invalid_calibration": "Invalid calibration",
-      "bad_request": "Invalid request"
+      "bad_request": "Invalid request",
+      "internal_error": "The server had a problem",
+      "service_unavailable": "Service temporarily unavailable",
+      "invalid_response": "Unexpected response from the server",
+      "range_not_satisfiable": "That part of the file is not available"
+    },
+    "details": {
+      "edge_error": "The store's edge box could not complete the request. Check that it is online, then try again.",
+      "edge_unavailable": "The store's edge box is offline or unreachable. Check its power and network connection, then try again.",
+      "edge_timeout": "The store's edge box did not answer in time. Try again in a moment.",
+      "llm_unavailable": "The AI assistant is unavailable right now. Try again later.",
+      "service_unavailable": "The server is not reachable right now, for example during maintenance or a restart. Try again in a moment.",
+      "invalid_response": "The server sent a response the app could not read. Try again, and contact support if it keeps happening.",
+      "internal_error": "The server could not complete the request. Try again, and contact support if it keeps happening."
     }
   },
   "dateRange": {
@@ -416,7 +435,7 @@
     "announce": {
       "pointAdded": "Point {{count}} added",
       "polygonDone": "Polygon with {{count}} points finished",
-      "lineStart": "Point A placed — now place point B",
+      "lineStart": "Point A placed. Now place point B",
       "lineDone": "Line finished",
       "cancelled": "Drawing cancelled",
       "vertexRemoved": "Vertex removed",
@@ -428,7 +447,7 @@
       "polygon": "Draw polygon",
       "line": "Draw line"
     },
-    "noSnapshot": "No snapshot available — shapes can still be edited on a blank frame."
+    "noSnapshot": "No snapshot available. Shapes can still be edited on a blank frame."
   },
   "geometry": {
     "too_few_points": "A polygon needs at least 3 points.",
@@ -517,7 +536,7 @@
       "title": "Templates",
       "subtitle": "Reuse zone layouts across stores with the same floor plan.",
       "nameLabel": "Template name",
-      "namePlaceholder": "e.g. Standard café — bar camera",
+      "namePlaceholder": "e.g. Standard café, bar camera",
       "saveHint_one": "Saves the {{count}} saved zone of this camera.",
       "saveHint_other": "Saves the {{count}} saved zones of this camera.",
       "save": "Save as template",
@@ -559,7 +578,7 @@
     }
   },
   "shifts": {
-    "description": "Weekly shifts per work zone and role, e.g. \"Bar — barista — 07:00–15:00\". Shift rules and staff coverage follow these schedules.",
+    "description": "Weekly shifts per work zone and role, e.g. \"Bar · barista · 07:00–15:00\". Shift rules and staff coverage follow these schedules.",
     "add": "Add shift",
     "noStore": "Select a store to see its shifts.",
     "everyDay": "Every day",
@@ -589,7 +608,7 @@
       "editTitle": "Edit shift",
       "description": "Employees with this role are expected in the selected zones during the shift (breaks excluded).",
       "create": "Create shift",
-      "namePlaceholder": "e.g. Bar — morning",
+      "namePlaceholder": "e.g. Bar morning",
       "role": "Role",
       "roleHint": "No staff roles are configured yet; type a role name (letters, digits, spaces, - or _).",
       "zones": "Work zones",
@@ -710,7 +729,10 @@
       "optionsError": "Options could not be loaded.",
       "unknownCamera": "Unknown camera",
       "unknownZone": "Unknown zone",
-      "storeTimezones": "Dates use each store's own timezone."
+      "storeTimezones": "Dates use each store's own timezone.",
+      "toggle": "Filters",
+      "toggleCount_one": "Filters ({{count}})",
+      "toggleCount_other": "Filters ({{count}})"
     },
     "stats": {
       "title": "Review statistics",
@@ -748,7 +770,7 @@
       "technical": "Technical attributes",
       "unitPeoplePerM2": "people/m²",
       "export": "Export",
-      "exportReady": "Export ready — the download has started"
+      "exportReady": "Export ready: the download has started"
     },
     "media": {
       "title": "Media",
@@ -900,7 +922,7 @@
       "reconnectingShort": "Reconnecting",
       "forbidden": "No access to this camera",
       "notFound": "Camera not found",
-      "signedOut": "Session expired — sign in again",
+      "signedOut": "Session expired. Sign in again",
       "disabled": "Camera disabled"
     }
   },
@@ -921,7 +943,7 @@
     },
     "empty": {
       "title": "No cameras yet",
-      "body": "Add a camera by RTSP URL or find it with ONVIF discovery on the store network."
+      "body": "Connect a CCTV or IP camera, a channel of your NVR/DVR, or a phone used as a camera."
     },
     "columns": {
       "name": "Name",
@@ -953,7 +975,7 @@
       "nameRequired": "Enter a name.",
       "nameTooLong": "Use at most {{max}} characters.",
       "streamUrl": "Stream URL",
-      "streamUrlHint": "rtsp://user:password@192.168.1.20:554/stream1 — credentials are stored encrypted and never shown again.",
+      "streamUrlHint": "rtsp://user:password@192.168.1.20:554/stream1 (credentials are stored encrypted and never shown again)",
       "urlIssue": {
         "required": "Enter the stream URL.",
         "scheme": "The URL must start with one of: {{schemes}}",
@@ -977,10 +999,7 @@
     },
     "add": {
       "title": "Add camera",
-      "description": "Connect a camera by its stream URL or discover it on the store network through the edge box.",
-      "methodLabel": "How to add",
-      "methodManual": "Stream URL",
-      "methodOnvif": "ONVIF discovery",
+      "description": "Connect a CCTV or IP camera, an NVR/DVR channel, a phone or a video file. The store's edge box reads the stream.",
       "submit": "Add camera",
       "success": "Camera \"{{name}}\" added",
       "openCamera": "Open camera",
@@ -1067,7 +1086,7 @@
       "description": "Masked areas (e.g. toilet doors, POS screens) are blacked out on the edge box before any analysis or recording.",
       "count_one": "{{count}} of {{max}} masks",
       "count_other": "{{count}} of {{max}} masks",
-      "auditTitle": "Unmasked view — audit-logged",
+      "auditTitle": "Unmasked view (audit-logged)",
       "auditBody": "To place masks precisely this editor shows the raw camera view. Opening it is recorded in the audit log.",
       "tools": "Mask tools",
       "draw": "Draw mask",
@@ -1099,7 +1118,7 @@
         "needMore_one": "Add {{count}} more point pair (at least 4).",
         "needMore_other": "Add {{count}} more point pairs (at least 4).",
         "readyAddFifth": "Ready to preview. Add a 5th point to verify the accuracy.",
-        "ready": "Ready — preview to check the accuracy, then save.",
+        "ready": "Ready. Preview to check the accuracy, then save.",
         "full": "Maximum number of points reached."
       },
       "cameraImage": "Camera image",
@@ -1112,7 +1131,7 @@
       "floorStageLabel": "Calibration points on the floor plan",
       "planScale": "Clicks are converted to metres using the floor size and the plan's pixel size.",
       "noPlan": "No plan uploaded: the grid shows {{step}} m steps; enter exact metres in the table.",
-      "gridLocal": "Green lines: 1 m floor grid from a local estimate — preview for the exact result.",
+      "gridLocal": "Green lines: 1 m floor grid from a local estimate. Preview for the exact result.",
       "gridServer": "Green lines: 1 m floor grid from the preview. Lines should follow the real floor.",
       "gridNone": "Place at least 4 point pairs to see the projected floor grid.",
       "pairs": "Point pairs",
@@ -1130,9 +1149,9 @@
       "rmse": "RMSE",
       "pairsUsed": "Point pairs",
       "warnings": "Warnings",
-      "noWarnings": "No warnings — the calibration looks good.",
+      "noWarnings": "No warnings. The calibration looks good.",
       "previewHint": "Preview computes the mapping on the server and shows the error per point.",
-      "previewStale": "Points changed since the last preview — preview again.",
+      "previewStale": "Points changed since the last preview. Preview again.",
       "preview": "Preview",
       "save": "Save calibration",
       "saved": "Calibration saved (RMSE {{rmse}} m)",
@@ -1167,6 +1186,138 @@
       "resetNotApplied": "The edge box could not update the reference; try again later."
     }
   },
+  "cameraSources": {
+    "pickTitle": "What do you want to connect?",
+    "pickHint": "Pick a source. You can test the stream before the camera is added.",
+    "sourceLabel": "Source",
+    "change": "Change",
+    "url": "Stream URL that will be used",
+    "edgeUrl": "Camera stream URL (read by the edge box)",
+    "types": {
+      "cctv": {
+        "title": "CCTV / IP camera",
+        "desc": "Hikvision, Dahua, Reolink, Tapo and more, or a channel of an NVR/DVR recorder"
+      },
+      "phone": {
+        "title": "Phone camera",
+        "desc": "An Android phone or iPhone on the store Wi-Fi"
+      },
+      "file": {
+        "title": "Video file",
+        "desc": "Loop a recording on the edge box, for testing"
+      },
+      "custom": {
+        "title": "Custom URL",
+        "desc": "Any RTSP, RTMP or HTTP stream URL"
+      }
+    },
+    "cctv": {
+      "brand": "Brand",
+      "brandHint": "Recorders (NVR/DVR) use the same brand presets; pick the camera's channel below.",
+      "onvif": "Other brand: search the network (ONVIF)",
+      "custom": "Other brand: enter the stream URL",
+      "host": "IP address",
+      "hostHint": "Of the camera, or of the NVR/DVR, e.g. 192.168.1.64",
+      "port": "RTSP port",
+      "username": "Username",
+      "usernameHint": "Usually {{user}}",
+      "password": "Password",
+      "passwordHint": "Stored encrypted and never shown again.",
+      "channel": "Channel",
+      "channelHint": "NVR/DVR: the camera's channel number on the recorder (D1 = 1). Single camera: 1.",
+      "stream": "Stream",
+      "streamSub": "Sub-stream (recommended)",
+      "streamMain": "Main stream",
+      "streamHint": "The sub-stream needs much less CPU on the edge box and is enough for analysis. Use the main stream only if the sub-stream is narrower than 640 px.",
+      "notes": {
+        "hikvision": "Use the admin account created when the camera or recorder was activated. RTSP is on by default (port 554).",
+        "dahua": "IMOU cameras: user admin with the device password (older models: the safety code on the camera label).",
+        "uniview": "Use the camera or recorder login (usually admin). RTSP is on by default (port 554).",
+        "reolink": "Turn on RTSP first in the Reolink app or web page (Network → Advanced → Port settings). If the main stream of a 4K model fails, use the sub-stream.",
+        "tapo": "Tapo: create a camera account first (Tapo app → camera → Settings → Advanced settings → Camera account) and use it here. VIGI: use the camera's admin login.",
+        "ezviz": "User admin; the password is the 6-letter verification code on the camera label. On newer firmware, turn on RTSP in the device settings of the EZVIZ app first."
+      }
+    },
+    "phone": {
+      "methodLabel": "How does the phone send video?",
+      "methods": {
+        "ipwebcam": {
+          "title": "IP Webcam app",
+          "desc": "Android · the phone serves video on the Wi-Fi (easiest)"
+        },
+        "droidcam": {
+          "title": "DroidCam app",
+          "desc": "Android or iPhone · one viewer at a time"
+        },
+        "push": {
+          "title": "Stream to the media server",
+          "desc": "Android or iPhone · Larix Broadcaster or any RTSP/RTMP app (most reliable)"
+        }
+      },
+      "stepsTitle": "Steps",
+      "ipwebcam": {
+        "step1": "Install \"IP Webcam\" (by Pavel Khlebovich) from Google Play.",
+        "step2": "Connect the phone to the same Wi-Fi as the edge box (in the demo: this computer).",
+        "step3": "Open the app, scroll to the bottom and tap \"Start server\".",
+        "step4": "Enter the address shown on the phone (e.g. http://192.168.1.23:8080) below: its IP and port."
+      },
+      "droidcam": {
+        "step1": "Install \"DroidCam\" (by Dev47Apps) on the phone.",
+        "step2": "Connect the phone to the same Wi-Fi as the edge box (in the demo: this computer).",
+        "step3": "Open the app; it shows \"WiFi IP\" and \"DroidCam Port\".",
+        "step4": "Enter both below. DroidCam serves one viewer at a time, so close the DroidCam PC client and other browser tabs."
+      },
+      "push": {
+        "step1": "Install \"Larix Broadcaster\" (Android or iPhone), or another app that streams over RTSP or RTMP.",
+        "step2": "Connect the phone to the same Wi-Fi as the computer running the media server (MediaMTX).",
+        "step3": "In Larix: Settings → Connections → New connection, enter the RTSP publish URL below and save. Video: H.264, 1280×720.",
+        "step4": "Tap the red button to start streaming, then test the stream here."
+      },
+      "phoneIp": "Phone IP address",
+      "phoneIpHint": "Shown in the app, e.g. 192.168.1.23",
+      "port": "Port",
+      "portHint": "The app's default is {{port}}.",
+      "loginHint": "If you set a login in IP Webcam (recommended when customers share the Wi-Fi), enter it here.",
+      "path": "Stream name",
+      "pathHint": "From the camera name; one per phone. Letters, numbers, - and _.",
+      "publishHost": "Media server address",
+      "publishHostHint": "Wi-Fi IP of the computer or edge box running MediaMTX (Windows: ipconfig → IPv4 Address).",
+      "loopbackTitle": "The phone cannot reach \"localhost\"",
+      "loopbackBody": "This page is open on this computer itself. Enter the computer's Wi-Fi IP address instead (Windows: run ipconfig and use the IPv4 Address, e.g. 192.168.1.10).",
+      "publishRtsp": "Publish URL for the phone app (RTSP)",
+      "publishRtmp": "Or RTMP",
+      "rtmpSplit": "Apps that ask for a server and a stream key: server {{server}}, stream key {{key}}.",
+      "advanced": "Advanced: media server address for the edge box",
+      "edgeHost": "Media server address seen by the edge box",
+      "edgeHostHint": "\"{{host}}\" in the Docker demo; 127.0.0.1 on an edge box that runs MediaMTX itself.",
+      "testHint": "Start streaming on the phone first, then test.",
+      "tipsTitle": "Tips for using a phone as a CCTV camera",
+      "tip1": "Keep the phone on a charger with the screen on; turn off battery saver for the app.",
+      "tip2": "Use landscape orientation and lock the screen rotation.",
+      "tip3": "Mount it high (2.5–3 m), looking down at the counter or area to watch, like a CCTV camera.",
+      "tip4": "Keep it close to the Wi-Fi router; 5 GHz Wi-Fi gives a steadier stream."
+    },
+    "file": {
+      "name": "File name",
+      "nameHint": "A video in the project's data folder, which the edge box sees as {{dir}} (e.g. sample.mp4), or a full path on the edge box.",
+      "formats": "MP4 (H.264) works best. The video loops endlessly."
+    },
+    "custom": {
+      "examples": "Examples: rtsp://user:password@192.168.1.64:554/stream1 · http://192.168.1.23:8080/video · rtmp://… · file:///media/sample.mp4"
+    },
+    "errors": {
+      "pickSource": "Choose what to connect.",
+      "incomplete": "Complete the fields above.",
+      "hostRequired": "Enter the IP address.",
+      "hostInvalid": "Enter only an IP address or host name, e.g. 192.168.1.64 (no rtsp://, port or path).",
+      "port": "Enter a port from {{min}} to {{max}}.",
+      "channel": "Enter a channel from {{min}} to {{max}}.",
+      "pathRequired": "Enter a stream name.",
+      "pathInvalid": "Use only letters, numbers, - and _ (at most {{max}} characters), starting with a letter or number.",
+      "fileRequired": "Enter the file name.",
+      "fileInvalid": "Enter a file name such as sample.mp4 (not a folder, no ..)."
+    }
+  },
   "rules": {
     "page": {
       "title": "Rules",
@@ -1192,7 +1343,7 @@
     },
     "list": {
       "emptyTitle": "No rules for {{store}} yet",
-      "emptyDescription": "Start from a template — the starter rules cover phone use, staff outside their zone and crowding.",
+      "emptyDescription": "Start from a template: the starter rules cover phone use, staff outside their zone and crowding.",
       "browseTemplates": "Browse templates",
       "search": "Search rules",
       "severity": "Severity",
@@ -1243,7 +1394,7 @@
       "subtitle": "Write the rule in your own words; Gemini drafts it for you to review. Nothing is saved automatically.",
       "label": "Rule in plain language",
       "placeholder": "e.g. Alert me when the cashier queue is longer than 5 people for 3 minutes",
-      "hint": "Only your sentence and the rule format are sent — never video or images.",
+      "hint": "Only your sentence and the rule format are sent, never video or images.",
       "examples": "Examples",
       "example1": "Alert me when more than 30 people are in the store for 5 minutes",
       "example2": "Notify me when a customer enters the staff-only area",
@@ -1252,7 +1403,7 @@
       "generate": "Draft rule",
       "generating": "Drafting…",
       "tooShort": "Write at least {{min}} characters.",
-      "loaded": "Draft loaded into the builder — review it, then save.",
+      "loaded": "Draft loaded into the builder. Review it, then save.",
       "reviewNote": "Check every field before saving; the draft may need adjustments.",
       "fallbackNote": "Gemini was not used; a simpler pattern-based parser drafted this rule.",
       "warningsTitle": "Notes",
@@ -1269,7 +1420,7 @@
       "newTitle": "New rule",
       "editTitle": "Edit rule",
       "forStore": "Applies to {{store}}",
-      "versionInfo": "Version {{version}} — saving creates the next version.",
+      "versionInfo": "Version {{version}}. Saving creates the next version.",
       "readOnly": "You can view this rule but not change it.",
       "sections": {
         "basics": "Basics",
@@ -1350,7 +1501,7 @@
       "deleteTitle": "Delete rule \"{{name}}\"?",
       "deleteBody": "It stops creating alerts. Past events are kept.",
       "deleted": "Rule \"{{name}}\" deleted",
-      "draftLoaded": "Draft loaded — review and save"
+      "draftLoaded": "Draft loaded. Review and save"
     },
     "actions": {
       "inAppNote": "In-app alerts have no recipient.",
@@ -1437,7 +1588,7 @@
     "noStore": "Select a store to ask about it.",
     "conversation": "Conversation",
     "emptyTitle": "Ask anything about this store",
-    "emptyBody": "Try one of the suggestions, or type your own question.",
+    "emptyBody": "Pick a question to start, or type your own. Answers come from the store's aggregated metrics.",
     "notSent": "Not answered",
     "toolCalls_one": "{{count}} data lookup",
     "toolCalls_other": "{{count}} data lookups",
@@ -1450,15 +1601,30 @@
     "retry": "Ask again",
     "inputLabel": "Your question",
     "placeholder": "e.g. Which hour was busiest yesterday?",
-    "composerHint": "Enter to send, Shift+Enter for a new line · {{count}}/{{max}}",
     "send": "Send",
     "suggestionsTitle": "Suggestions",
-    "extraSuggestion": "How many customers came in today compared with last week?",
     "aboutTitle": "About the answers",
-    "aboutPrivacy": "Gemini only receives aggregated metrics through the metrics API — never video, images or faces.",
+    "aboutPrivacy": "Gemini only receives aggregated metrics through the metrics API, never video, images or faces.",
     "aboutHistory": "The last {{max}} messages are sent as context with each question.",
     "geminiOff": "Gemini is turned off for your organization; answers use a simpler fallback.",
-    "newConversation": "New conversation"
+    "newConversation": "New conversation",
+    "starters": {
+      "traffic": "How many visitors today compared with yesterday?",
+      "peak": "What was the busiest hour this week?",
+      "queue": "What was the average queue wait yesterday?",
+      "dwell": "Which zone had the longest dwell time today?",
+      "events": "What events happened today?",
+      "staff": "How did the staff do yesterday?"
+    },
+    "followUpsLabel": "Follow-up questions",
+    "followUps": {
+      "yesterday": "And yesterday?",
+      "lastWeek": "And last week?",
+      "compare": "Compare with last week"
+    },
+    "copyAnswer": "Copy answer",
+    "composerHintShort": "Enter to send · Shift+Enter for a new line",
+    "aboutFallback": "Without Gemini, common questions are still answered from the same metrics by built-in rules."
   },
   "kpis": {
     "description": "Pilot success measures against the PRD goals for the selected period.",
@@ -1520,7 +1686,7 @@
       "stores": "Stores",
       "allStores": "All stores"
     },
-    "stale": "Showing the previous results — the latest refresh failed.",
+    "stale": "Showing the previous results. The latest refresh failed.",
     "updating": "Updating…",
     "empty": {
       "title": "No data for this period",
@@ -1594,11 +1760,17 @@
       "title": "No summaries yet",
       "filteredTitle": "No summaries for this period type",
       "body": "Summaries appear here after the scheduled generation.",
-      "bodyGenerate": "Summaries appear after the scheduled generation, or generate one now."
+      "bodyGenerate": "Summaries appear after the scheduled generation, or generate one now.",
+      "weeklyTitle": "No weekly summary yet",
+      "dailyTitle": "No daily summary yet",
+      "weeklyBody": "Weekly summaries are written every week. Write last week's summary now, or look at the daily summaries.",
+      "generateLastWeek": "Write last week's summary",
+      "generateYesterday": "Write yesterday's summary",
+      "seeDaily": "See daily summaries"
     },
     "privacy": {
       "title": "Privacy",
-      "body": "Gemini only receives aggregated metrics JSON — never video, images or faces. If Gemini is unavailable a template summary is written instead.",
+      "body": "Gemini only receives aggregated metrics JSON, never video, images or faces. If Gemini is unavailable a template summary is written instead.",
       "short": "Only aggregated metrics are sent to Gemini."
     },
     "geminiOff": "Gemini is turned off for your organization; summaries use the template.",
@@ -1633,10 +1805,46 @@
     "createdAt": "Written",
     "justGenerated": "New",
     "writtenInEnglish": "Written in English",
-    "writtenInIndonesian": "Written in Indonesian"
+    "writtenInIndonesian": "Written in Indonesian",
+    "copy": "Copy text",
+    "list": {
+      "title_one": "{{count}} summary",
+      "title_other": "{{count}} summaries",
+      "label": "Summaries"
+    },
+    "nav": {
+      "older": "Older summary",
+      "newer": "Newer summary",
+      "pick": "Choose a summary"
+    },
+    "kpi": {
+      "entries": "Visitors",
+      "vsPrevDay": "vs. previous day",
+      "vsPrevWeek": "vs. previous week",
+      "peakHour": "Busiest hour",
+      "busiestDay": "Busiest day",
+      "visitors_one": "{{value}} visitor",
+      "visitors_other": "{{value}} visitors",
+      "visitorsOn_one": "{{value}} visitor · {{date}}",
+      "visitorsOn_other": "{{value}} visitors · {{date}}",
+      "peakOccupancy": "Peak occupancy",
+      "ofCapacity": "{{pct}} of capacity",
+      "queueWait": "Avg. queue wait",
+      "staffCoverage": "Staff coverage",
+      "phoneMinutes": "{{value}} min phone use",
+      "events": "Events",
+      "eventsOpen_one": "{{value}} still open",
+      "eventsOpen_other": "{{value}} still open"
+    },
+    "chart": {
+      "title": "Visitors per day",
+      "summary": "Bar chart of visitor entries for each day of the week.",
+      "visitors": "Visitors",
+      "day": "Day"
+    }
   },
   "workforce": {
-    "description": "Zone coverage, activity and phone use by shift, zone or day. Reports are aggregate — no individual is identified.",
+    "description": "Zone coverage, activity and phone use by shift, zone or day. Reports are aggregate: no individual is identified.",
     "noStore": {
       "title": "No store selected",
       "description": "Select a store to see its workforce report."
@@ -1732,7 +1940,7 @@
     "description": "Traffic, dwell, peak times, occupancy, queues, tables and movement for the selected period.",
     "noStore": "Select a store to see its customer report.",
     "updating": "Updating…",
-    "stale": "Showing the previous results — the latest refresh failed.",
+    "stale": "Showing the previous results. The latest refresh failed.",
     "empty": "No data for this period.",
     "entries": "Entries",
     "totals": {
@@ -1804,7 +2012,7 @@
     "uncalibratedHint": "For cameras without floor calibration.",
     "role": "People",
     "opacity": "Overlay opacity",
-    "noFloors": "No calibrated floors yet — use the camera image view.",
+    "noFloors": "No calibrated floors yet. Use the camera image view.",
     "noCameras": "No cameras in this store.",
     "noSnapshotPermission": "The camera image needs the live-view permission; the heatmap is shown on a plain background.",
     "planAlt": "Floor plan",
@@ -1843,9 +2051,9 @@
       "roleInvalid": "\"{{role}}\" is not valid: use letters, digits, spaces, - or _.",
       "roleDuplicate": "\"{{role}}\" is already in the list.",
       "roleTooMany": "Use at most {{max}} roles.",
-      "tzJakarta": "WIB — Asia/Jakarta",
-      "tzMakassar": "WITA — Asia/Makassar",
-      "tzJayapura": "WIT — Asia/Jayapura",
+      "tzJakarta": "WIB (Asia/Jakarta)",
+      "tzMakassar": "WITA (Asia/Makassar)",
+      "tzJayapura": "WIT (Asia/Jayapura)",
       "tzOther": "Other timezone…",
       "tzIana": "IANA timezone",
       "tzIanaHint": "For example Asia/Singapore."
@@ -2015,7 +2223,7 @@
       "geminiTier": "Gemini tier:",
       "paidTier": "Paid",
       "freeTier": "Free",
-      "geminiPrivacy": "Gemini only receives aggregated metrics and event data — never frames, clips or faces, on any tier.",
+      "geminiPrivacy": "Gemini only receives aggregated metrics and event data (never frames, clips or faces) on any tier.",
       "summaryTime": "Daily summary time",
       "summaryTimeHint": "Store-local time.",
       "weeklyDay": "Weekly summary day",
@@ -2056,7 +2264,7 @@
       "createTitle": "New channel",
       "editTitle": "Edit channel",
       "namePlaceholder": "e.g. Kemang managers group",
-      "targetKeep": "Current: {{current}} — leave empty to keep it.",
+      "targetKeep": "Current: {{current}}. Leave empty to keep it.",
       "created": "Channel \"{{name}}\" created",
       "updated": "Channel \"{{name}}\" saved",
       "saveFailed": "The channel could not be saved",
@@ -2108,8 +2316,8 @@
       "exportAll": "Export filtered items",
       "exportSelected_one": "Export {{count}} item",
       "exportSelected_other": "Export {{count}} items",
-      "exported_one": "{{count}} item exported — download started",
-      "exported_other": "{{count}} items exported — download started",
+      "exported_one": "{{count}} item exported. Download started",
+      "exported_other": "{{count}} items exported. Download started",
       "truncated_one": "Only the first {{count}} item is exported.",
       "truncated_other": "Only the first {{count}} items are exported.",
       "nothingToExport": "Nothing to export.",

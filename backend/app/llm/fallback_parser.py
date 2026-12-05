@@ -76,7 +76,7 @@ class ParseResult:
 
 def _norm(text: str) -> str:
     t = text.lower().replace("’", "'")
-    t = re.sub(r"[–—]", "-", t)
+    t = re.sub(r"[\u2013\u2014]", "-", t)
     return " ".join(t.split())
 
 

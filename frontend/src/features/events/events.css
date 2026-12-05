@@ -6,6 +6,33 @@
   min-width: 200px;
   max-width: 360px;
 }
+/* Wide screens: the wrapper is transparent to the toolbar's flex layout. */
+.events-filters__more {
+  display: contents;
+}
+@media (max-width: 640px) {
+  .events-filters__search {
+    order: -2;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .events-filters__toggle {
+    order: -1;
+  }
+  .events-filters__more {
+    display: none;
+  }
+  .events-filters.is-expanded .events-filters__more {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3);
+    width: 100%;
+  }
+  .events-filters.is-expanded .events-filters__more > * {
+    min-width: 0;
+    width: auto;
+  }
+}
 
 .events-pad {
   padding: var(--sp-3) var(--sp-5);

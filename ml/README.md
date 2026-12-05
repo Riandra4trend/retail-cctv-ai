@@ -1,4 +1,4 @@
-# ML pipeline — models for the edge box
+# ML pipeline: models for the edge box
 
 Every model running on the edge box is open source and trained or fine-tuned here (PRD "Model stack").
 Gemini is never used for perception.
@@ -73,7 +73,7 @@ Features come from `edge_agent.perception.activity_features`, the exact code the
 training and inference features cannot drift. Ship only robust states in P0. `train.py` reports
 per-state precision and recall, and the edge uses the model only for states that pass the thresholds.
 
-## 5. Re-ID (OSNet, MIT) — P1
+## 5. Re-ID (OSNet, MIT), P1
 
 ```bash
 python ml/reid/export_osnet.py --variant osnet_x0_25 --out models/osnet_x0_25.onnx

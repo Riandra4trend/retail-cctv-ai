@@ -10,6 +10,8 @@ export const STORAGE_KEYS = {
   liveLayout: 'cctv.liveLayout',
   liveOverlays: 'cctv.liveOverlays',
   oidcReturnTo: 'cctv.oidcReturnTo',
+  /** Prefix: `cctv.chat.<storeId>` (session storage). */
+  chatPrefix: 'cctv.chat',
 } as const;
 
 function getStorage(kind: 'local' | 'session'): Storage | null {

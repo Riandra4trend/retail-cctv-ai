@@ -96,7 +96,7 @@ export function ChartSection({ summary, height = 260, chart, table, legend, empt
         </Button>
       </div>
       {asTable ? (
-        <div className="table-wrap">{table}</div>
+        <div className="table-wrap chart-table-wrap">{table}</div>
       ) : (
         <figure className="chart-box" style={{ height, margin: 0 }} aria-label={summary} role="img">
           {chart}
