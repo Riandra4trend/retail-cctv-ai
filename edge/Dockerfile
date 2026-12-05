@@ -2,7 +2,7 @@
 #   docker build -f edge/Dockerfile --build-arg APP_VERSION="$(node -p "require('./package.json').version")" -t cctv-edge .
 # docker-compose: build: { context: ., dockerfile: edge/Dockerfile }
 # APP_VERSION (the root package.json version) is reported in heartbeats and on every log line; without it: "dev".
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
