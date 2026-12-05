@@ -3,7 +3,7 @@
 #   docker build -f edge/Dockerfile.gpu --build-arg WITH_TENSORRT=1 -t cctv-edge-gpu-trt .
 # Pass --build-arg APP_VERSION=<root package.json version> so heartbeats and log lines name the build.
 # Run with the NVIDIA container toolkit: docker run --gpus all ... (compose: deploy.resources.reservations.devices)
-FROM nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04
+FROM nvidia/cuda:13.5.0-cudnn-runtime-ubuntu24.04
 
 ARG WITH_TENSORRT=0
 ENV DEBIAN_FRONTEND=noninteractive \
